@@ -1,23 +1,27 @@
 #include "MicStream.h"
+#include "MicRouting.h"
 #include "GUI/Theme.h"
 #ifndef NOMINMAX
  #define NOMINMAX
 #endif
 #include <windows.h>
+#include <initguid.h>
+#include <mmreg.h>
 #include <mmdeviceapi.h>
 #include <propsys.h>
 #include <wrl/client.h>
-#include <initguid.h>
 #include <functiondiscoverykeys_devpkey.h>
 
 namespace
 {
     namespace u = parallax::ui;
     using parallax::MicStream;
+    using parallax::MicDriver;
+    using parallax::MicRouting;
 
     // Il nome dell'endpoint è modificabile in Windows. Prima di aprire il
     // microfono controllare anche il nome dell'adattatore indicato dal driver.
-    bool matchesAdapter(const juce::String& selected)
+    MicRouting endpoints()
     {
         using Microsoft::WRL::ComPtr;
         ComPtr<IMMDeviceEnumerator> enumerator;
@@ -25,33 +29,37 @@ namespace
         UINT size = 0;
         if (FAILED(CoCreateInstance(__uuidof(MMDeviceEnumerator), nullptr, CLSCTX_INPROC_SERVER,
                                     IID_PPV_ARGS(enumerator.GetAddressOf())))
-            || FAILED(enumerator->EnumAudioEndpoints(eRender, DEVICE_STATE_ACTIVE, devices.GetAddressOf()))
-            || FAILED(devices->GetCount(&size))) return false;
+            || FAILED(enumerator->EnumAudioEndpoints(eAll, DEVICE_STATE_ACTIVE, devices.GetAddressOf()))
+            || FAILED(devices->GetCount(&size))) return {};
 
-        unsigned matches = 0;
+        MicRouting result;
         for (UINT i = 0; i < size; ++i)
         {
             ComPtr<IMMDevice> endpoint;
+            ComPtr<IMMEndpoint> direction;
+            EDataFlow flow = eAll;
             ComPtr<IPropertyStore> props;
             if (FAILED(devices->Item(i, endpoint.GetAddressOf()))
+                || FAILED(endpoint.As(&direction)) || FAILED(direction->GetDataFlow(&flow))
                 || FAILED(endpoint->OpenPropertyStore(STGM_READ, props.GetAddressOf()))) continue;
             auto read = [&](const PROPERTYKEY& key)
             {
                 PROPVARIANT value {};
-                juce::String result;
-                if (SUCCEEDED(props->GetValue(key, &value)) && value.vt == VT_LPWSTR)
-                    result = value.pwszVal;
+                std::wstring text;
+                if (SUCCEEDED(props->GetValue(key, &value)) && value.vt == VT_LPWSTR && value.pwszVal)
+                    text = value.pwszVal;
                 PropVariantClear(&value);
-                return result;
+                return text;
             };
-            if (read(PKEY_Device_FriendlyName) == selected)
-            {
-                const auto adapter = read(PKEY_DeviceInterface_FriendlyName);
-                if (adapter != "Parallax Stereo Mic" && adapter != "Parallax Send") return false;
-                ++matches;
-            }
+            MicRouting::Port port { read(PKEY_Device_FriendlyName), read(PKEY_DeviceInterface_FriendlyName) };
+            PROPVARIANT format {};
+            if (SUCCEEDED(props->GetValue(PKEY_AudioEngine_DeviceFormat, &format))
+                && format.vt == VT_BLOB && format.blob.cbSize >= sizeof(WAVEFORMATEX))
+                port.channels = reinterpret_cast<const WAVEFORMATEX*>(format.blob.pBlobData)->nChannels;
+            PropVariantClear(&format);
+            (flow == eRender ? result.playback : result.capture).push_back(std::move(port));
         }
-        return matches == 1;
+        return result;
     }
 
     class MicPanel final : public juce::Component, private juce::Timer
@@ -71,12 +79,18 @@ namespace
             mode.setSelectedId(1, juce::dontSendNotification);
             mode.setColour(juce::ComboBox::backgroundColourId, u::field);
             mode.onChange = [this] { update(); };
+            driver.setTitle("Driver di destinazione");
+            driver.addItem("Driver Parallax", int(MicDriver::parallax));
+            driver.addItem("VB-CABLE", int(MicDriver::vbCable));
+            driver.setColour(juce::ComboBox::backgroundColourId, u::field);
+            driver.setColour(juce::ComboBox::textColourId, u::mint);
+            driver.onChange = [this] { update(); };
             refresh.onClick = [this] { scan(); };
             toggle.onClick = [this] { if (device) stop(); else start(); };
             uninstall.setTitle("Disinstalla il driver Parallax Stereo Mic");
             uninstall.onClick = [this]
             {
-                if (device) return;
+                if (device || cable()) return;
                 const auto tool = juce::File::getSpecialLocation(juce::File::currentExecutableFile)
                                     .getSiblingFile("ParallaxRemoveMic.exe");
                 if (! tool.existsAsFile() || ! tool.startAsProcess())
@@ -87,6 +101,7 @@ namespace
             status.setColour(juce::Label::textColourId, u::soft);
             addAndMakeVisible(input);
             addAndMakeVisible(mode);
+            addAndMakeVisible(driver);
             addAndMakeVisible(refresh);
             addAndMakeVisible(toggle);
             addAndMakeVisible(uninstall);
@@ -115,7 +130,8 @@ namespace
             mode.setBounds(w - 490, 11, 199, 34);
             refresh.setBounds(w - 281, 11, 100, 34);
             toggle.setBounds(w - 170, 11, 152, 34);
-            status.setBounds(15, 48, w - 200, 32);
+            driver.setBounds(18, 50, 156, 28);
+            status.setBounds(180, 48, w - (cable() ? 195 : 358), 32);
             uninstall.setBounds(w - 170, 50, 152, 28);
             editor->setBounds(0, 84, w, getHeight() - 84);
         }
@@ -130,11 +146,34 @@ namespace
             setSize(700, 568);
             if (! createComponentSnapshot(getLocalBounds()).isValid()) return false;
             mode.setSelectedId(1, juce::sendNotificationSync);
-            return idle() && ! bridge() && editor->isVisible() && patch == stream.processor.bank.capture();
+            if (! idle() || bridge() || ! editor->isVisible() || ! uninstall.isEnabled()) return false;
+
+            // Simula un PC con il solo VB-CABLE senza aprire dispositivi reali.
+            ports.playback = { { L"CABLE Input", L"VB-Audio Virtual Cable", 2 } };
+            ports.capture = { { L"CABLE Output", L"VB-Audio Virtual Cable", 2 },
+                              { L"Microfono", L"USB Audio", 1 } };
+            input.addItem("Microfono", 1);
+            input.setSelectedId(1, juce::dontSendNotification);
+            driver.setSelectedId(0, juce::dontSendNotification);
+            update();
+            if (! cable() || ! toggle.isEnabled() || output != "CABLE Input"
+                || ! status.getText().contains("CABLE Output") || uninstall.isVisible()) return false;
+            mode.setSelectedId(2, juce::sendNotificationSync);
+            if (! bridge() || ! cable() || editor->isVisible() || ! toggle.isEnabled()
+                || ! createComponentSnapshot(getLocalBounds()).isValid()) return false;
+            ports.playback = { { L"Parallax Send", L"Parallax Stereo Mic", 2 } };
+            update();
+            if (! cable() || ! idle() || output.isNotEmpty()) return false;
+            driver.setSelectedId(int(MicDriver::parallax), juce::sendNotificationSync);
+            return ! cable() && bridge() && toggle.isEnabled() && uninstall.isVisible()
+                && output == "Parallax Send" && ! stream.active() && patch == stream.processor.bank.capture();
         }
 
     private:
         bool bridge() const { return mode.getSelectedId() == 2; }
+        bool cable() const { return driver.getSelectedId() == int(MicDriver::vbCable); }
+        MicDriver selectedDriver() const { return cable() ? MicDriver::vbCable : MicDriver::parallax; }
+        juce::String discordInput() const { return cable() ? "CABLE Output" : "Parallax Stereo Mic"; }
 
         void paintBridge(juce::Graphics& g) const
         {
@@ -166,9 +205,10 @@ namespace
 
             u::panel(g, 0, 204, w, 148);
             u::label(g, "Controlla gli effetti dal plugin VST2", 22, 220, w - 44, u::text, 18);
-            u::label(g, "1    In Equalizer APO scegli solo l'uscita Parallax Send.", 22, 256, w - 44, u::soft, 16);
+            u::label(g, cable() ? "1    In Equalizer APO scegli solo l'uscita CABLE Input."
+                                : "1    In Equalizer APO scegli solo l'uscita Parallax Send.", 22, 256, w - 44, u::soft, 16);
             u::label(g, "2    Carica Parallax.dll una sola volta e regola gli effetti nel plugin.", 22, 284, w - 44, u::soft, 16);
-            u::label(g, "3    In Discord scegli Parallax Stereo Mic come ingresso.", 22, 312, w - 44, u::soft, 16);
+            u::label(g, "3    In Discord scegli " + discordInput() + " come ingresso.", 22, 312, w - 44, u::soft, 16);
             u::label(g, "Senza elaborazione esterna la voce resta al centro. Ferma il microfono per cambiare modo.",
                      0, 372, w, u::soft, 14);
         }
@@ -177,16 +217,16 @@ namespace
         {
             const auto prior = input.getText();
             input.clear(juce::dontSendNotification);
-            output.clear();
+            ports = {};
             type.reset(juce::AudioIODeviceType::createAudioIODeviceType_WASAPI(juce::WASAPIDeviceMode::shared));
             if (type)
             {
                 type->scanForDevices();
-                output = MicStream::destination(type->getDeviceNames(false));
+                ports = endpoints();
                 int index = 0, razer = 0, previous = 0;
                 for (const auto& name : type->getDeviceNames(true))
                 {
-                    if (MicStream::isParallax(name)) continue;
+                    if (! ports.allowedInput(name.toWideCharPointer())) continue;
                     input.addItem(name, ++index);
                     if (name == prior) previous = index;
                     if (name.containsIgnoreCase("Seiren V2 Pro")) razer = index;
@@ -199,23 +239,38 @@ namespace
         void update(juce::String message = {})
         {
             const bool running = device != nullptr;
+            // Scegli automaticamente solo all'apertura. Dopo Aggiorna non
+            // passare mai a un altro driver se quello scelto scompare.
+            if (driver.getSelectedId() == 0)
+            {
+                const bool onlyCable = ports.destination(MicDriver::parallax).empty()
+                                    && ! ports.destination(MicDriver::vbCable).empty();
+                driver.setSelectedId(int(onlyCable ? MicDriver::vbCable : MicDriver::parallax),
+                                     juce::dontSendNotification);
+            }
+            output = juce::String(ports.destination(selectedDriver()).c_str());
             input.setEnabled(! running);
             mode.setEnabled(! running);
+            driver.setEnabled(! running);
+            uninstall.setVisible(! cable());
+            resized();
             mode.setColour(juce::ComboBox::textColourId, bridge() ? u::mint : u::text);
             editor->setVisible(! bridge());
             repaint();
             refresh.setEnabled(! running);
-            uninstall.setEnabled(! running);
+            uninstall.setEnabled(! running && ! cable());
             toggle.setEnabled(running || (input.getSelectedId() > 0 && output.isNotEmpty()));
             toggle.setButtonText(running ? "Ferma microfono" : "Avvia microfono");
             toggle.setColour(juce::TextButton::buttonColourId, running ? u::copper : u::mint);
             toggle.setColour(juce::TextButton::textColourOffId, u::ink);
             if (message.isEmpty())
             {
-                if (running) message = "Invio attivo a " + output + "    /    48 kHz stereo    /    In Discord scegli Parallax Stereo Mic";
-                else if (output.isEmpty()) message = "Serve una sola uscita Parallax attiva. Controlla il dispositivo e premi Aggiorna.";
+                if (output.isEmpty()) message = cable()
+                    ? "Verifica CABLE Input e CABLE Output stereo di VB-CABLE, poi premi Aggiorna."
+                    : "Controlla il driver Parallax o scegli VB-CABLE, poi premi Aggiorna.";
                 else if (! input.getSelectedId()) message = "Seleziona un ingresso fisico a 48 kHz.";
-                else message = "Microfono spento    /    Destinazione stereo    " + output;
+                else message = juce::String(running ? "Invio attivo" : "Microfono spento")
+                             + "    /    " + output + "    /    In Discord scegli " + discordInput();
             }
             status.setText(message, juce::dontSendNotification);
         }
@@ -225,11 +280,11 @@ namespace
             if (! type || device || ! input.getSelectedId() || output.isEmpty()) return;
             const auto source = input.getText();
             type->scanForDevices();
-            if (MicStream::destination(type->getDeviceNames(false)) != output
-                || ! type->getDeviceNames(true).contains(source) || MicStream::isParallax(source))
+            const auto current = endpoints();
+            if (current.destination(selectedDriver()) != output.toWideCharPointer()
+                || ! current.allowedInput(source.toWideCharPointer())
+                || ! type->getDeviceNames(false).contains(output) || ! type->getDeviceNames(true).contains(source))
                 return stop("Dispositivi cambiati. Premi Aggiorna.");
-            if (! matchesAdapter(output))
-                return stop("Adattatore Parallax non verificato. Invio bloccato.");
             device.reset(type->createDevice(output, source));
             if (! device) return stop("Apertura WASAPI fallita. Controlla il driver e il microfono.");
             const auto error = device->open(juce::BigInteger(1), juce::BigInteger(3),
@@ -270,7 +325,8 @@ namespace
 
         MicStream stream;
         std::unique_ptr<juce::AudioProcessorEditor> editor { stream.processor.createEditor() };
-        juce::ComboBox input, mode;
+        MicRouting ports;
+        juce::ComboBox input, mode, driver;
         float peak = 0;
         juce::Label status;
         juce::TextButton refresh { "Aggiorna" }, toggle, uninstall { "Disinstalla driver" };

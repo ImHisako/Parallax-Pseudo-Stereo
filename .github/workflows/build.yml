@@ -134,7 +134,7 @@ jobs:
           grep -E 'tests passed' build/tests.log | while IFS= read -r line; do
             echo "::notice title=CTest::$line"
           done
-          bridge_tests=(microphone_bridge realtime)
+          bridge_tests=(microphone_routing microphone_bridge realtime)
           if [[ "$RUNNER_OS" == Windows ]]; then
             bridge_tests+=(microphone_ui bridge_vst2)
           fi

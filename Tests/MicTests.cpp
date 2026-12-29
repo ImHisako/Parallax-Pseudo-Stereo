@@ -19,12 +19,6 @@ namespace
     void routing()
     {
         using Mic = p::MicStream;
-        require(Mic::destination({ "Headphones", "Speakers" }).isEmpty(), "Uscita fisica selezionata");
-        require(Mic::destination({ "Parallax Send", "Speakers (Parallax Stereo Mic)" }).isEmpty(),
-                "Uscita ambigua");
-        require(Mic::destination({ "Headphones", "Altoparlanti (Parallax Stereo Mic)" })
-                == "Altoparlanti (Parallax Stereo Mic)", "Destinazione Windows localizzata");
-        require(Mic::isParallax("Microfono (Parallax Stereo Mic)"), "Rischio di feedback");
         Mic mic;
         require(! mic.active() && mic.prepare(127), "Inizializzazione microfono");
         require(mic.processor.getLatencySamples() == 0, "Ritardo del processore");

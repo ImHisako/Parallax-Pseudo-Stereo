@@ -21,25 +21,6 @@ namespace parallax
             processor.bank.apply(patch, false);
         }
 
-        static bool isParallax(const juce::String& name)
-        {
-            return name == "Parallax Send" || name == "Parallax Stereo Mic"
-                || name.endsWith(" (Parallax Stereo Mic)") || name.endsWith(" (Parallax Send)");
-        }
-
-        // Una sola uscita dedicata. L'assenza del driver non abilita gli altoparlanti.
-        static juce::String destination(const juce::StringArray& outputs)
-        {
-            juce::String found;
-            for (const auto& name : outputs)
-                if (isParallax(name))
-                {
-                    if (found.isNotEmpty()) return {};
-                    found = name;
-                }
-            return found;
-        }
-
         // La modalità appartiene alla sessione WASAPI. Si sceglie prima di
         // avviare il callback e resta indipendente dai parametri del plugin.
         bool prepare(int frames, Mode selected = Mode::local)
@@ -87,7 +68,7 @@ namespace parallax
         {
             if (mode == Mode::bridge)
             {
-                // Parallax Send riceve il mono su entrambi i canali. Non usare
+                // Il driver riceve il mono su entrambi i canali. Non usare
                 // il bypass con rampa del plugin né il guadagno del preset voce.
                 float peak = 0;
                 for (int i = 0; i < frames; ++i)

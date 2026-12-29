@@ -100,7 +100,7 @@ if(WIN32 AND CMAKE_SIZEOF_VOID_P EQUAL 8)
         COMMAND "${CMAKE_COMMAND}" -E make_directory "${stage}/Mic"
         COMMAND "${CMAKE_COMMAND}" -E copy "$<TARGET_FILE:ParallaxRemoveMic>" "${stage}/Mic/"
         VERBATIM)
-    add_executable(ParallaxMic WIN32 Source/MicApp.cpp Source/MicStream.h)
+    add_executable(ParallaxMic WIN32 Source/MicApp.cpp Source/MicStream.h Source/MicRouting.h)
     add_dependencies(ParallaxMic ParallaxRemoveMic)
     parallax_link_processor(ParallaxMic)
     add_custom_command(TARGET ParallaxMic POST_BUILD
