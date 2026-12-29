@@ -10,12 +10,15 @@ Int, Word, Ptr, Float = c.c_int32, c.c_ssize_t, c.c_void_p, c.c_float
 Channels = c.POINTER(Float) * 2
 Callback = c.CFUNCTYPE(Word, Ptr, Int, Int, Word, Ptr, Float)
 Process = c.CFUNCTYPE(None, Ptr, c.POINTER(c.POINTER(Float)), c.POINTER(c.POINTER(Float)), Int)
+SetParameter = c.CFUNCTYPE(None, Ptr, c.c_uint32, Float)
+GetParameter = c.CFUNCTYPE(Float, Ptr, c.c_uint32)
+events = []
 
 
 class Effect(c.Structure):
     _fields_ = [
         ("magic", Int), ("dispatch", Callback), ("add", Process),
-        ("set", Ptr), ("get", Ptr), ("programs", Int), ("params", Int),
+        ("set", SetParameter), ("get", GetParameter), ("programs", Int), ("params", Int),
         ("inputs", Int), ("outputs", Int), ("flags", Int),
         ("reserved", Ptr * 2), ("delay", Int), ("quality", Int * 2), ("ratio", Float),
         ("plugin", Ptr), ("host", Ptr), ("uid", Int), ("version", Int),
@@ -25,6 +28,8 @@ class Effect(c.Structure):
 
 @Callback
 def host(effect, opcode, index, value, data, option):
+    if opcode in (0, 7, 43, 44):
+        events.append((opcode, index, value))
     return {1: 2400, 16: 48000, 17: 128}.get(opcode, 0)
 
 
@@ -73,6 +78,45 @@ def test_audio(handle, effect):
         assert out_l[:frames] == out_r[:frames] == left[:frames]
 
 
+def test_parameters(handle, effect, call):
+    names = [b"Width", b"Motion", b"Rate", b"Depth", b"Char", b"Bass",
+             b"Trans", b"Safe", b"Mix", b"OutGain", b"Sync"]
+    assert effect.flags & 32 and effect.params == len(names)
+    for i, expected in enumerate(names):
+        name = c.create_string_buffer(8)
+        assert call(8, index=i, data=name) and name.value == expected
+        assert call(26, index=i)
+    assert not call(26, index=effect.params)
+    events.clear()
+    effect.set(handle, 0, 0.75)
+    effect.set(handle, 9, 1 / 3)  # -12 dB
+    effect.set(handle, 10, 0.6)
+    assert abs(effect.get(handle, 0) - 0.75) < 1e-5
+    chunk = Ptr()
+    size = call(23, data=c.byref(chunk))
+    assert 0 < size <= 65536
+    saved = c.create_string_buffer(c.string_at(chunk, size))
+    effect.set(handle, 0, 0.25)
+    assert not call(24, value=4, data=saved)
+    assert abs(effect.get(handle, 0) - 0.25) < 1e-5
+    assert call(24, value=size, data=saved)
+    assert abs(effect.get(handle, 0) - 0.75) < 1e-5
+    assert not events, "Automazione rimandata al mittente"
+    assert call(10, option=48000) and call(11, value=128) and call(12, value=1)
+    try:
+        signal = (Float * 1024)(*([0.5] * 1024))
+        outputs = Channels((Float * 1024)(), (Float * 1024)())
+        effect.set(handle, 9, 2 / 3)  # 0 dB
+        effect.replace(handle, Channels(signal, signal), outputs, 1024)
+        assert events and all(event == (7, 0, 1024) for event in events), "Tempo host non richiesto"
+        for channel in outputs:
+            assert 0.125 < channel[0] < 0.127
+            assert all(channel[i] <= channel[i + 1] for i in range(959))
+            assert abs(channel[959] - 0.5) < 1e-5 and abs(channel[1023] - 0.5) < 1e-5
+    finally:
+        call(12, value=0)
+
+
 def check_instance(library):
     handle = library.VSTPluginMain(host)
     assert handle
@@ -81,8 +125,8 @@ def check_instance(library):
     assert (effect.inputs, effect.outputs, effect.delay) == (2, 2, 0)
     assert effect.flags & 0x11 == 0x11 and effect.replace
 
-    def call(opcode, value=0, data=None, option=0):
-        return effect.dispatch(handle, opcode, 0, value, data, option)
+    def call(opcode, value=0, data=None, option=0, index=0):
+        return effect.dispatch(handle, opcode, index, value, data, option)
 
     assert call(0)
     try:
@@ -96,6 +140,7 @@ def check_instance(library):
             assert call(12, value=1)
             test_audio(handle, effect)
             assert call(12, value=0)
+        test_parameters(handle, effect, call)
     finally:
         call(1)
 

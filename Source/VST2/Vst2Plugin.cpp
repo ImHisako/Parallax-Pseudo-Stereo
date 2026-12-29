@@ -9,27 +9,37 @@ namespace
 {
     // Il formato legacy usa buffer separati. Le due uscite JUCE lavorano
     // su memoria preallocata anche quando l'host riutilizza gli ingressi.
-    class Vst2Instance
+    class Vst2Instance final : private juce::AudioProcessorListener, private juce::AudioPlayHead
     {
     public:
-        Vst2Instance()
+        explicit Vst2Instance(vst_host_callback callback) : host(callback)
         {
             constexpr int hasEditor = 1;
             constexpr int canReplacing = 1 << 4;
+            constexpr int programChunks = 1 << 5;
             effect.magic_number = VST_MAGICNUMBER;
             effect.control = dispatch;
             effect.process = render<true>;
             effect.process_float = render<false>;
-            effect.get_parameter = [](vst_effect*, uint32_t) { return 0.0f; };
-            effect.set_parameter = [](vst_effect*, uint32_t, float) {};
+            effect.get_parameter = getParameter;
+            effect.set_parameter = setParameter;
             effect.num_programs = processor.getNumPrograms();
+            effect.num_params = processor.getParameters().size();
             effect.num_inputs = 2;
             effect.num_outputs = 2;
-            effect.flags = hasEditor | canReplacing;
+            effect.flags = hasEditor | canReplacing | programChunks;
             effect.delay = processor.getLatencySamples();
             effect.effect_internal = this;
             effect.unique_id = JucePlugin_PluginCode;
             effect.version = JucePlugin_VersionCode;
+            processor.setPlayHead(this);
+            processor.addListener(this);
+        }
+
+        ~Vst2Instance() override
+        {
+            processor.removeListener(this);
+            processor.setPlayHead(nullptr);
         }
 
         vst_effect effect {};
@@ -43,6 +53,66 @@ namespace
         int blockSize = 512;
         juce::AudioBuffer<float> scratch { 2, 512 };
         juce::MidiBuffer midi;
+        vst_host_callback host;
+        juce::MemoryBlock chunk;
+        inline static thread_local const Vst2Instance* receiving = nullptr;
+
+        static float getParameter(vst_effect* fx, uint32_t index) noexcept
+        {
+            auto& p = static_cast<Vst2Instance*>(fx->effect_internal)->processor;
+            if (index >= static_cast<uint32_t>(fx->num_params))
+                return 0.0f;
+            return p.getParameters()[int(index)]->getValue();
+        }
+
+        static void setParameter(vst_effect* fx, uint32_t index, float value) noexcept
+        {
+            if (index >= static_cast<uint32_t>(fx->num_params) || ! std::isfinite(value))
+                return;
+            auto* self = static_cast<Vst2Instance*>(fx->effect_internal);
+            // Aggiorna anche gli attachment JUCE senza rimandare il dato allo stesso host.
+            juce::ScopedValueSetter<const Vst2Instance*> guard(receiving, self);
+            self->processor.getParameters()[int(index)]->setValueNotifyingHost(juce::jlimit(0.0f, 1.0f, value));
+        }
+
+        void audioProcessorChanged(juce::AudioProcessor*, const ChangeDetails&) override {}
+
+        void audioProcessorParameterChanged(juce::AudioProcessor*, int index, float value) override
+        {
+            if (receiving != this)
+                host(&effect, VST_HOST_OPCODE_00, index, 0, nullptr, value); // automate
+        }
+
+        void audioProcessorParameterChangeGestureBegin(juce::AudioProcessor*, int index) override
+        {
+            host(&effect, VST_HOST_OPCODE_2B, index, 0, nullptr, 0.0f);
+        }
+
+        void audioProcessorParameterChangeGestureEnd(juce::AudioProcessor*, int index) override
+        {
+            host(&effect, VST_HOST_OPCODE_2C, index, 0, nullptr, 0.0f);
+        }
+
+        juce::Optional<PositionInfo> getPosition() const override
+        {
+            // Layout VstTimeInfo x64, audioMasterGetTime restituisce memoria dell'host.
+            struct TimeInfo
+            {
+                double samples, sampleRate, nanos, ppq, tempo, bar, start, end;
+                int32_t numerator, denominator, smpteOffset, smpteRate, clock, flags;
+            };
+            constexpr int tempoValid = 1 << 10;
+            const auto address = host(const_cast<vst_effect*>(&effect), VST_HOST_OPCODE_07,
+                                      0, tempoValid, nullptr, 0.0f);
+            if (! address)
+                return {};
+            TimeInfo info {};
+            std::memcpy(&info, reinterpret_cast<const void*>(address), sizeof(info));
+            PositionInfo result;
+            if ((info.flags & tempoValid) != 0)
+                result.setBpm(info.tempo);
+            return result;
+        }
 
         void prepare()
         {
@@ -52,7 +122,7 @@ namespace
             effect.delay = processor.getLatencySamples();
         }
 
-        static intptr_t dispatch(vst_effect* fx, VST_EFFECT_OPCODE opcode, int32_t,
+        static intptr_t dispatch(vst_effect* fx, VST_EFFECT_OPCODE opcode, int32_t index,
                                  intptr_t value, void* data, float option) noexcept
         {
             auto* self = static_cast<Vst2Instance*>(fx->effect_internal);
@@ -64,6 +134,36 @@ namespace
                     case VST_EFFECT_OPCODE_DESTROY:
                         delete self;
                         return 1;
+                    case VST_EFFECT_OPCODE_PARAM_ISAUTOMATABLE:
+                        return index >= 0 && index < fx->num_params
+                            && self->processor.getParameters()[index]->isAutomatable();
+                    case VST_EFFECT_OPCODE_PARAM_GETNAME:
+                    case VST_EFFECT_OPCODE_PARAM_GETLABEL:
+                    case VST_EFFECT_OPCODE_PARAM_GETVALUE:
+                    {
+                        if (! data || index < 0 || index >= fx->num_params)
+                            return 0;
+                        const auto& d = parallax::definitions[static_cast<size_t>(index)];
+                        auto* parameter = self->processor.getParameters()[index];
+                        const auto text = opcode == VST_EFFECT_OPCODE_PARAM_GETVALUE
+                            ? parameter->getCurrentValueAsText()
+                            : juce::String(opcode == VST_EFFECT_OPCODE_PARAM_GETNAME ? d.shortName : d.unit);
+                        text.copyToUTF8(static_cast<char*>(data), 8);
+                        return 1;
+                    }
+                    case VST_EFFECT_OPCODE_17: // effGetChunk
+                        if (! data)
+                            return 0;
+                        self->processor.getStateInformation(self->chunk);
+                        *static_cast<void**>(data) = self->chunk.getData();
+                        return static_cast<intptr_t>(self->chunk.getSize());
+                    case VST_EFFECT_OPCODE_18: // effSetChunk
+                    {
+                        if (value <= 0 || value > 65536)
+                            return 0;
+                        juce::ScopedValueSetter<const Vst2Instance*> guard(receiving, self);
+                        return parallax::restoreState(self->processor.parameters, data, int(value));
+                    }
                     case VST_EFFECT_OPCODE_SET_SAMPLE_RATE:
                         if (option <= 0.0f || ! std::isfinite(option))
                             return 0;
@@ -160,7 +260,7 @@ extern "C" __declspec(dllexport) vst_effect* VSTPluginMain(vst_host_callback hos
         return nullptr;
     try
     {
-        return &(new Vst2Instance())->effect;
+        return &(new Vst2Instance(host))->effect;
     }
     catch (...)
     {

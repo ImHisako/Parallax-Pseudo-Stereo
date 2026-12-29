@@ -1,0 +1,191 @@
+#include "Source/PluginProcessor.h"
+#include <cmath>
+#include <iostream>
+#include <limits>
+#include <stdexcept>
+
+namespace
+{
+    namespace p = parallax;
+
+    void require(bool ok, const char* message)
+    {
+        if (! ok)
+            throw std::runtime_error(message);
+    }
+
+    bool near(float actual, float expected)
+    {
+        return std::abs(actual - expected) < 0.0002f;
+    }
+
+    void change(ParallaxProcessor& plugin, p::Key key, float value)
+    {
+        auto* param = plugin.parameters.getParameter(p::definitions[key].id);
+        param->beginChangeGesture();
+        param->setValueNotifyingHost(param->convertTo0to1(value));
+        param->endChangeGesture();
+    }
+
+    void parametersAndEditor()
+    {
+        ParallaxProcessor plugin;
+        const char* ids[] = { "width", "motion", "rate", "depth", "character", "bassMono",
+                              "transientPreserve", "monoSafe", "mix", "outputGain", "rateSync" };
+        const float initial[] = { 100, 0, 0.25f, 50, 0, 120, 75, 1, 100, 0, 0 };
+        require(plugin.getParameters().size() == 11, "Numero parametri inatteso");
+        std::unique_ptr<juce::AudioProcessorEditor> editor(plugin.createEditor());
+        for (int i = 0; i < 11; ++i)
+        {
+            auto* param = plugin.parameters.getParameter(ids[i]);
+            require(param && param->getParameterIndex() == i && param->isAutomatable(), ids[i]);
+            require(near(plugin.parameters.getRawParameterValue(ids[i])->load(), initial[i]), ids[i]);
+            require(editor->findChildWithID(ids[i]) != nullptr, "Controllo mancante");
+        }
+        auto* slider = dynamic_cast<juce::Slider*>(editor->findChildWithID("width"));
+        auto* box = dynamic_cast<juce::ComboBox*>(editor->findChildWithID("rateSync"));
+        auto* toggle = dynamic_cast<juce::Button*>(editor->findChildWithID("monoSafe"));
+        require(slider && box && toggle && box->getNumItems() == 6, "Binding dell'editor");
+        change(plugin, p::width, 185);
+        change(plugin, p::rateSync, 4);
+        change(plugin, p::monoSafe, 0);
+        require(near(float(slider->getValue()), 185) && box->getSelectedItemIndex() == 4
+                && ! toggle->getToggleState(), "Automazione host verso editor");
+        slider->setValue(20, juce::sendNotificationSync);
+        require(near(plugin.parameters.getRawParameterValue("width")->load(), 20), "Editor verso host");
+    }
+
+    void stateRoundTrip()
+    {
+        ParallaxProcessor source, restored;
+        const float values[] = { 180, 90, 0.63f, 42, 2, 222, 38, 0, 15, -12, 4 };
+        for (int i = 0; i < p::count; ++i)
+            change(source, static_cast<p::Key>(i), values[i]);
+        juce::MemoryBlock state;
+        source.getStateInformation(state);
+        restored.setStateInformation(state.getData(), int(state.getSize()));
+        for (int i = 0; i < p::count; ++i)
+        {
+            const auto* id = p::definitions[size_t(i)].id;
+            require(near(restored.parameters.getRawParameterValue(id)->load(), values[i]), id);
+        }
+
+        change(restored, p::width, 33);
+        restored.setStateInformation(nullptr, 0);
+        restored.setStateInformation(state.getData(), int(state.getSize() / 2));
+        auto xml = juce::AudioProcessor::getXmlFromBinary(state.getData(), int(state.getSize()));
+        require(xml != nullptr, "Stato non leggibile");
+        auto invalid = [&](const juce::XmlElement& bad)
+        {
+            juce::AudioProcessor::copyXmlToBinary(bad, state);
+            restored.setStateInformation(state.getData(), int(state.getSize()));
+            require(near(restored.parameters.getRawParameterValue("width")->load(), 33),
+                    "Lo stato non valido ha sovrascritto i parametri");
+        };
+        xml->setAttribute("version", 99);
+        invalid(*xml);
+        xml->setAttribute("version", 1);
+        xml->getFirstChildElement()->setAttribute("value", "nan");
+        invalid(*xml);
+        xml->getFirstChildElement()->setAttribute("value", 999);
+        invalid(*xml);
+        xml->deleteAllChildElements();
+        invalid(*xml);
+    }
+
+    void smoothingAndTempo()
+    {
+        ParallaxProcessor plugin;
+        p::ParameterSmoothing ramp(plugin.parameters);
+        ramp.prepare(48000);
+        change(plugin, p::width, 200);
+        change(plugin, p::motion, 100);
+        change(plugin, p::rate, 0.75f);
+        change(plugin, p::depth, 0);
+        change(plugin, p::character, 2);
+        change(plugin, p::bassMono, 320);
+        change(plugin, p::transientPreserve, 25);
+        change(plugin, p::monoSafe, 0);
+        change(plugin, p::mix, 0);
+        change(plugin, p::outputGain, -12);
+        ramp.updateTargets(0);
+        auto advance = [&](int samples)
+        {
+            p::Controls last {};
+            for (int i = 0; i < samples; ++i)
+                last = ramp.next();
+            return last;
+        };
+        const auto mid = advance(480);
+        require(near(mid.width, 1.5f) && near(mid.motion, 0.5f) && near(mid.rateHz, 0.5f)
+                && near(mid.depth, 0.25f) && std::abs(mid.bassMonoHz - 220) < 0.02f
+                && near(mid.transientPreserve, 0.5f) && near(mid.monoSafe, 0.5f)
+                && near(mid.mix, 0.5f) && near(mid.gain, 0.625594f), "Rampa a 10 ms");
+        require(near(mid.character[0], 0.5f) && mid.character[1] == 0 && near(mid.character[2], 0.5f),
+                "Transizione Character");
+        const auto end = advance(480);
+        require(end.width == 2 && end.motion == 1 && end.depth == 0 && end.monoSafe == 0
+                && end.mix == 0 && end.character[2] == 1, "Fine rampa a 20 ms");
+        for (int division = 1; division <= 5; ++division)
+        {
+            change(plugin, p::rateSync, float(division));
+            ramp.updateTargets(120);
+            require(near(advance(960).rateHz, float(1 << (division - 1)) * 0.5f), "Rate Sync");
+        }
+        ramp.updateTargets(60);
+        require(near(advance(480).rateHz, 6), "Cambio BPM discontinuo");
+        for (double bpm : { 0.0, -1.0, std::numeric_limits<double>::quiet_NaN() })
+        {
+            ramp.updateTargets(bpm);
+            require(near(advance(960).rateHz, 0.75f), "Rate libero senza tempo valido");
+        }
+    }
+
+    void audioRamp(double sampleRate)
+    {
+        ParallaxProcessor plugin;
+        plugin.setRateAndBufferSizeDetails(sampleRate, 512);
+        plugin.prepareToPlay(sampleRate, 512);
+        change(plugin, p::outputGain, -12);
+        change(plugin, p::mix, 0);
+        int processed = 0;
+        juce::MidiBuffer midi;
+        for (int size : { 0, 1, 127, 32, 512, 512, 512, 512 })
+        {
+            juce::AudioBuffer<float> buffer(2, size);
+            for (int i = 0; i < size; ++i)
+            {
+                buffer.setSample(0, i, 0.5f);
+                buffer.setSample(1, i, -0.5f);
+            }
+            plugin.processBlock(buffer, midi);
+            for (int i = 0; i < size; ++i)
+            {
+                const auto t = float(std::min(1.0, ++processed / (0.020 * sampleRate)));
+                const auto expected = 0.5f * (1.0f + t * (std::pow(10.0f, -0.6f) - 1.0f));
+                require(near(buffer.getSample(0, i), expected) && near(buffer.getSample(1, i), -expected),
+                        "Guadagno discontinuo o dipendente dalla dimensione del blocco");
+            }
+        }
+        plugin.releaseResources();
+    }
+}
+
+int main()
+{
+    try
+    {
+        juce::ScopedJuceInitialiser_GUI gui;
+        parametersAndEditor();
+        stateRoundTrip();
+        smoothingAndTempo();
+        for (double rate : { 44100.0, 48000.0, 96000.0 })
+            audioRamp(rate);
+    }
+    catch (const std::exception& e)
+    {
+        std::cerr << e.what() << '\n';
+        return 1;
+    }
+    return 0;
+}

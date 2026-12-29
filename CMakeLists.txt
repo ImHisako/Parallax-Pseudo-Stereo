@@ -3,7 +3,7 @@ if(POLICY CMP0135)
     cmake_policy(SET CMP0135 NEW)
 endif()
 
-project(Parallax VERSION 0.1.0 LANGUAGES C CXX)
+project(Parallax VERSION 0.2.0 LANGUAGES C CXX)
 
 include(CTest)
 include(FetchContent)
@@ -33,6 +33,9 @@ juce_add_plugin(Parallax
     AU_COPY_DIR "${stage}/AU")
 
 target_sources(Parallax PRIVATE
+    Source/Parameters.cpp
+    Source/Parameters.h
+    DSP/ParameterSmoothing.h
     Source/PluginProcessor.cpp
     Source/PluginProcessor.h
     GUI/PluginEditor.cpp

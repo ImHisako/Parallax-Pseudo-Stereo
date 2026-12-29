@@ -72,7 +72,7 @@ jobs:
             exit 1
           fi
 
-      - name: Test del processore, editor, pacchetti e DLL VST2 su Windows
+      - name: CTest - parametri, stato, audio, editor, pacchetti e host VST2 su Windows
         run: |
           test_command=(ctest --test-dir build -C "$CONFIG" --output-on-failure --no-tests=error --timeout 90)
           if [[ "$RUNNER_OS" == Linux ]]; then
@@ -83,7 +83,7 @@ jobs:
             exit 1
           fi
 
-      - name: Apri il VST3 sul master di Ardour
+      - name: Verifica il VST3 e riproduci una curva di automazione in Ardour
         if: runner.os == 'Linux'
         run: |
           mkdir -p "$HOME/.vst3"
@@ -92,7 +92,8 @@ jobs:
           test -x "$scanner" || { echo "::error::Scanner VST3 di Ardour assente"; exit 1; }
           export LD_LIBRARY_PATH="/usr/lib/ardour8:${LD_LIBRARY_PATH:-}"
           xvfb-run -a "$scanner" -f -v "$HOME/.vst3/Parallax.vst3"
-          if ! xvfb-run -a ardour8-lua Tests/Ardour.lua 2>&1 | tee build/ardour.log ||
+          if ! timeout 90s xvfb-run -a ardour8-lua Tests/Ardour.lua 2>&1 | tee build/ardour.log ||
+             ! grep -q PARALLAX_AUTOMATION_OK build/ardour.log ||
              ! grep -q PARALLAX_ARDOUR_OK build/ardour.log; then
             tail -15 build/ardour.log | while IFS= read -r line; do echo "::error::$line"; done
             exit 1

@@ -1,6 +1,6 @@
 #pragma once
 
-#include <juce_audio_processors/juce_audio_processors.h>
+#include "DSP/ParameterSmoothing.h"
 
 class ParallaxProcessor final : public juce::AudioProcessor
 {
@@ -12,7 +12,7 @@ public:
     bool producesMidi() const override { return false; }
     double getTailLengthSeconds() const override { return 0.0; }
     bool isBusesLayoutSupported(const BusesLayout&) const override;
-    void prepareToPlay(double, int) override {}
+    void prepareToPlay(double, int) override;
     void releaseResources() override {}
     using AudioProcessor::processBlock;
     void processBlock(juce::AudioBuffer<float>&, juce::MidiBuffer&) override;
@@ -25,6 +25,10 @@ public:
     void setCurrentProgram(int) override {}
     const juce::String getProgramName(int) override { return {}; }
     void changeProgramName(int, const juce::String&) override {}
-    void getStateInformation(juce::MemoryBlock& data) override { data.reset(); }
-    void setStateInformation(const void*, int) override {}
+    void getStateInformation(juce::MemoryBlock&) override;
+    void setStateInformation(const void*, int) override;
+    parallax::State parameters { *this, nullptr, "ParallaxState", parallax::makeLayout() };
+
+private:
+    parallax::ParameterSmoothing smoothing { parameters };
 };
