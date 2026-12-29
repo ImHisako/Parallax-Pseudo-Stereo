@@ -20,6 +20,7 @@ void ParallaxProcessor::prepareToPlay(double sampleRate, int)
 {
     smoothing.prepare(sampleRate);
     stereo.prepare(sampleRate);
+    meter.store(-2.0f, std::memory_order_relaxed);
 }
 
 void ParallaxProcessor::processBlock(juce::AudioBuffer<float>& buffer, juce::MidiBuffer&)
@@ -54,12 +55,12 @@ void ParallaxProcessor::render(juce::AudioBuffer<float>& buffer, bool bypassed)
     for (int i = 0; i < frames; ++i)
     {
         const auto controls = smoothing.next();
-        const auto output = stereo.process({ left[i], right[i] }, controls.character,
-                                           controls.bassMonoHz, controls.width, controls.mix,
-                                           controls.gain, bypassed);
+        const auto output = stereo.process({ left[i], right[i] }, controls, bypassed);
         left[i] = output.left;
         right[i] = output.right;
     }
+    const auto reading = stereo.correlation();
+    meter.store(reading.valid ? reading.value : -2.0f, std::memory_order_relaxed);
 }
 
 void ParallaxProcessor::getStateInformation(juce::MemoryBlock& data)

@@ -93,6 +93,15 @@ namespace
                 set(plugin, "mix", section % 3 == 2 ? 0 : 100);
                 set(plugin, "character", float(section % 3));
                 set(plugin, "bassMono", section % 2 == 0 ? 500 : 20);
+                set(plugin, "motion", 100);
+                set(plugin, "depth", 100);
+                set(plugin, "lowMotion", 100);
+                set(plugin, "humanize", 80);
+                set(plugin, "shape", float(section % 5));
+                set(plugin, "rate", 10);
+                set(plugin, "phaseOffset", float((section * 37) % 360));
+                set(plugin, "oneShot", section % 4 == 2 ? 1 : 0);
+                set(plugin, "monoCheck", section % 3 == 2 ? 1 : 0);
             }
             const int n = std::min({ blockSize, (section + 1) * interval - start, rate - start });
             juce::AudioBuffer<float> buffer(2, n);
@@ -132,6 +141,11 @@ namespace
         ParallaxProcessor plugin;
         set(plugin, "width", 200);
         set(plugin, "character", 2);
+        set(plugin, "motion", 100);
+        set(plugin, "depth", 100);
+        set(plugin, "lowMotion", 100);
+        set(plugin, "rate", 10);
+        set(plugin, "shape", 2);
         prepare(plugin, 1, rate);
         juce::MidiBuffer midi;
         double sidePower = 0, midPower = 0;
@@ -158,12 +172,43 @@ namespace
                 }
             }
         }
+        std::cout << "60 Hz S/M " << 10 * std::log10(sidePower / midPower) << " dB\n";
         require(midPower > 0 && sidePower < midPower * 0.001, "Side a 60 Hz oltre -30 dB");
         prepare(plugin, 2, rate);
         juce::AudioBuffer<float> silent(2, 512);
         silent.clear();
         plugin.processBlock(silent, midi);
         require(silent.getMagnitude(0, 512) == 0, "Coda residua dopo prepareToPlay");
+    }
+
+    void monitor(int rate)
+    {
+        ParallaxProcessor plugin;
+        prepare(plugin, 2, rate);
+        juce::MidiBuffer midi;
+        require(! plugin.meterReading().valid, "Meter valido senza dati");
+        set(plugin, "monoCheck", 1);
+        juce::AudioBuffer<float> block(2, 128);
+        for (int start = 0; start < rate / 8; start += 128)
+        {
+            for (int i = 0; i < 128; ++i)
+            {
+                const float v = 0.1f * float(std::sin(2 * pi * 1000 * (start + i) / rate));
+                block.setSample(0, i, v);
+                block.setSample(1, i, -v);
+            }
+            plugin.processBlock(block, midi);
+            if (start >= rate / 50)
+                require(block.getMagnitude(0, 128) == 0, "Mono Check non cancella L=-R");
+        }
+        const auto reading = plugin.meterReading();
+        require(reading.valid && reading.value < -0.999f, "Il meter misura dopo Mono Check");
+        for (int i = 0; i < rate / 8; i += 128)
+        {
+            block.clear();
+            plugin.processBlock(block, midi);
+        }
+        require(! plugin.meterReading().valid, "Il meter interpreta il silenzio come correlazione");
     }
 }
 
@@ -181,6 +226,7 @@ int main()
                 require(a[i].left == b[i].left && a[i].right == b[i].right,
                         "L'uscita cambia con la dimensione del blocco");
             stress(rate);
+            monitor(rate);
         }
     }
     catch (const std::exception& e)

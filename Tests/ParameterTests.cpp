@@ -33,7 +33,7 @@ namespace
         const char* ids[] = { "width", "motion", "rate", "depth", "character", "bassMono",
                               "transientPreserve", "monoSafe", "mix", "outputGain", "rateSync" };
         const float initial[] = { 100, 0, 0.25f, 50, 0, 120, 75, 1, 100, 0, 0 };
-        require(plugin.getParameters().size() == 11, "Numero parametri inatteso");
+        require(plugin.getParameters().size() == p::count, "Numero parametri inatteso");
         std::unique_ptr<juce::AudioProcessorEditor> editor(plugin.createEditor());
         for (int i = 0; i < 11; ++i)
         {
@@ -43,6 +43,15 @@ namespace
             require(editor->findChildWithID(ids[i]) != nullptr, "Controllo mancante");
         }
         auto* slider = dynamic_cast<juce::Slider*>(editor->findChildWithID("width"));
+        for (int i = 11; i < p::count; ++i)
+        {
+            const auto& d = p::definitions[i];
+            const auto* param = plugin.parameters.getParameter(d.id);
+            require(param && param->getParameterIndex() == i && param->isAutomatable(), d.id);
+            require(near(plugin.parameters.getRawParameterValue(d.id)->load(), d.initial), d.id);
+            if (i < p::curve0)
+                require(editor->findChildWithID(d.id) != nullptr, d.id);
+        }
         auto* box = dynamic_cast<juce::ComboBox*>(editor->findChildWithID("rateSync"));
         auto* toggle = dynamic_cast<juce::Button*>(editor->findChildWithID("monoSafe"));
         require(slider && box && toggle && box->getNumItems() == 6, "Binding dell'editor");
@@ -58,7 +67,9 @@ namespace
     void stateRoundTrip()
     {
         ParallaxProcessor source, restored;
-        const float values[] = { 180, 90, 0.63f, 42, 2, 222, 38, 0, 15, -12, 4 };
+        const float values[] = { 180, 90, 0.63f, 42, 2, 222, 38, 0, 15, -12, 4,
+                                 4, 225, 42, 1, 1, 15, 65, 1, -92, 40, 20, -32, 0, 30, -85, 95 };
+        static_assert(std::size(values) == p::count);
         for (int i = 0; i < p::count; ++i)
             change(source, static_cast<p::Key>(i), values[i]);
         juce::MemoryBlock state;
@@ -85,6 +96,20 @@ namespace
         xml->setAttribute("version", 99);
         invalid(*xml);
         xml->setAttribute("version", 1);
+        invalid(*xml);
+        auto legacy = juce::ValueTree::fromXml(*xml);
+        for (int i = p::shape; i < p::count; ++i)
+            legacy.removeChild(legacy.getChildWithProperty("id", p::definitions[i].id), nullptr);
+        juce::AudioProcessor::copyXmlToBinary(*legacy.createXml(), state);
+        restored.setStateInformation(state.getData(), int(state.getSize()));
+        for (int i = 0; i < p::count; ++i)
+        {
+            const auto& d = p::definitions[i];
+            require(near(restored.parameters.getRawParameterValue(d.id)->load(),
+                         i < p::shape ? values[i] : d.initial), "Migrazione v1 non riuscita");
+        }
+        change(restored, p::width, 33);
+        xml->setAttribute("version", 2);
         xml->getFirstChildElement()->setAttribute("value", "nan");
         invalid(*xml);
         xml->getFirstChildElement()->setAttribute("value", 999);
@@ -108,6 +133,15 @@ namespace
         change(plugin, p::monoSafe, 0);
         change(plugin, p::mix, 0);
         change(plugin, p::outputGain, -12);
+        change(plugin, p::phaseOffset, 90);
+        change(plugin, p::humanize, 50);
+        change(plugin, p::lowMotion, 70);
+        change(plugin, p::highMotion, 30);
+        change(plugin, p::monoCheck, 1);
+        change(plugin, p::shape, 4);
+        change(plugin, p::curve2, -100);
+        change(plugin, p::oneShot, 1);
+        change(plugin, p::trigger, 1);
         ramp.updateTargets(0);
         auto advance = [&](int samples)
         {
@@ -117,6 +151,10 @@ namespace
             return last;
         };
         const auto mid = advance(480);
+        require(near(mid.phaseOffset, 0.375f) && near(mid.humanize, 0.25f)
+                && near(mid.lowMotion, 0.35f) && near(mid.highMotion, 0.65f)
+                && near(mid.monoCheck, 0.5f) && near(mid.curve[2], 0)
+                && mid.oneShot && mid.trigger && mid.shape == p::Wave::draw, "Controlli LFO e mono");
         require(near(mid.width, 1.5f) && near(mid.motion, 0.5f) && near(mid.rateHz, 0.5f)
                 && near(mid.depth, 0.25f) && std::abs(mid.bassMonoHz - 220) < 0.02f
                 && near(mid.transientPreserve, 0.5f) && near(mid.monoSafe, 0.5f)

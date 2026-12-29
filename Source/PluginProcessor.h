@@ -31,9 +31,16 @@ public:
     void getStateInformation(juce::MemoryBlock&) override;
     void setStateInformation(const void*, int) override;
     parallax::State parameters { *this, nullptr, "ParallaxState", parallax::makeLayout() };
+    parallax::CorrelationReading meterReading() const noexcept
+    {
+        const auto value = meter.load(std::memory_order_relaxed);
+        return { value, value >= -1.0f };
+    }
 
 private:
     void render(juce::AudioBuffer<float>&, bool bypassed);
     parallax::PseudoStereo stereo;
     parallax::ParameterSmoothing smoothing { parameters };
+    static_assert(std::atomic<float>::is_always_lock_free);
+    std::atomic<float> meter { -2.0f };
 };

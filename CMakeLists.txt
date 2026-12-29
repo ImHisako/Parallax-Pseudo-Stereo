@@ -3,7 +3,7 @@ if(POLICY CMP0135)
     cmake_policy(SET CMP0135 NEW)
 endif()
 
-project(Parallax VERSION 0.3.0 LANGUAGES C CXX)
+project(Parallax VERSION 0.4.0 LANGUAGES C CXX)
 
 include(CTest)
 include(FetchContent)
@@ -36,6 +36,10 @@ target_sources(Parallax PRIVATE
     Source/Parameters.cpp
     Source/Parameters.h
     DSP/ParameterSmoothing.h
+    DSP/Analysis.h
+    DSP/Controls.h
+    DSP/Correlation.h
+    DSP/Motion.h
     DSP/PseudoStereo.h
     Source/PluginProcessor.cpp
     Source/PluginProcessor.h

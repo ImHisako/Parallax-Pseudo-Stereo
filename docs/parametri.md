@@ -1,8 +1,6 @@
-# Parallax 0.3 · Parametri e stato
+# Parallax 0.4 · Parametri e stato
 
-Questa build espone dieci controlli e un selettore di sincronizzazione. Si possono regolare, automatizzare e salvare anche a editor chiuso. **Width, Character, Bass Mono, Mix e Output Gain** agiscono sul [prototipo pseudo-stereo](prototipo.md). Per provare il guadagno, impostare Mix a zero e automatizzare Output Gain da 0 a −12 dB. Entrambi i canali devono attenuarsi insieme.
-
-Motion, Rate, Rate Sync, Depth, Transient Preserve e Mono Safe conservano i valori per le fasi successive. La cancellazione del Side aggiunto nella somma mono e la protezione dei picchi campionati sono già attive e indipendenti dal selettore Mono Safe.
+Il [motore adattivo](motore-adattivo.md) funziona anche a editor chiuso. L'host può salvare e automatizzare tutti i 27 parametri. Per il primo ascolto lasciare Width al 100%, confrontare Mix a 0 e 100% e alzare Motion su una sorgente con armoniche alte. Con Mono Check si ascolta il centro su entrambi i canali.
 
 ## Identificatori e valori iniziali
 
@@ -21,17 +19,28 @@ L'indice serve agli host VST2. Gli ID di [Parameters.h](../Source/Parameters.h) 
 | 8 | Mix | `mix` | 0–100% | 100% |
 | 9 | Output Gain | `outputGain` | −24…+12 dB | 0 dB |
 | 10 | Rate Sync | `rateSync` | Free, 1/1, 1/2, 1/4, 1/8, 1/16 | Free |
+| 11 | Shape | `shape` | Sine, Triangle, Square, Random, Draw | Sine |
+| 12 | Phase Offset | `phaseOffset` | 0–360° | 180° |
+| 13 | Humanize | `humanize` | 0–100% | 0% |
+| 14 | One Shot | `oneShot` | Spento, acceso | Spento |
+| 15 | Trigger | `trigger` | Cambio di stato | Spento |
+| 16 | Low Motion | `lowMotion` | 0–100% | 0% |
+| 17 | High Motion | `highMotion` | 0–100% | 100% |
+| 18 | Mono Check | `monoCheck` | Spento, acceso | Spento |
+| 19–26 | Curve 1–8 | `curve0`…`curve7` | −100…+100%, passo 1 | 0, 71, 100, 71, 0, −71, −100, −71 |
 
-Le percentuali e il guadagno avanzano a passi di 0,1. Rate usa 0,01 Hz, Bass Mono 1 Hz. Width regola solo il segnale laterale aggiunto. Il movimento parte spento.
+Le altre percentuali e il guadagno avanzano a passi di 0,1. Rate usa 0,01 Hz, Bass Mono 1 Hz. Width regola solo il segnale laterale aggiunto. Il movimento parte spento.
 
 ## Tempo e transizioni
 
-`Rate Sync` conserva la scelta ritmica e il valore di `Rate` libero separatamente. A 120 BPM le cinque divisioni corrispondono rispettivamente a 0,5, 1, 2, 4 e 8 Hz. In assenza di un tempo valido il processore usa automaticamente Rate. Tornando a Free ritrova il valore scelto. La generazione dell'oscillatore è prevista in fase 7.
+`Rate Sync` conserva la scelta ritmica e il valore di `Rate` libero separatamente. A 120 BPM le cinque divisioni corrispondono rispettivamente a 0,5, 1, 2, 4 e 8 Hz. In assenza di un tempo valido il processore usa automaticamente Rate. Tornando a Free ritrova il valore scelto. La sincronizzazione segue la frequenza senza riallineare la fase al trasporto. Il limite in sync è 40 Hz.
+
+Per disegnare una curva trascinare sul grafico in basso. Si attiva Draw e l'ultimo punto coincide con il primo. L'offset di 180° dà la massima escursione per una sinusoide. A 0° le due traiettorie coincidono e il movimento si annulla. One Shot esegue un ciclo quando viene attivato. Ogni pressione di Trigger inverte il valore e riparte dall'inizio. In automazione mantenere ogni stato per almeno un blocco audio. Impostare Motion e Depth prima di avviare il ciclo.
 
 Ogni blocco acquisisce i valori atomici di JUCE. Il motore avanza le rampe per campione in 20 ms, cioè 960 campioni a 48 kHz. Un cambio di bersaglio parte dal valore raggiunto in quel momento. Il guadagno varia in ampiezza lineare, Mono Safe tra 0 e 1, Rate Sync sulla frequenza effettiva. Character dispone di tre pesi separati per la dissolvenza tra profili. La rampa non richiede ritardo del segnale.
 
 ## Stato dell'istanza
 
-Lo stato `ParallaxState` versione 1 contiene gli undici valori di `AudioProcessorValueTreeState`. Il salvataggio usa una copia dello stato. Il ripristino controlla versione, ID e valori prima di applicare l'intero insieme. Uno stato vuoto della fase 3 lascia invariati i valori correnti. La posizione di riproduzione, il BPM dell'host e le rampe in corso sono transitori.
+Lo stato `ParallaxState` versione 2 contiene i 27 valori di `AudioProcessorValueTreeState`. Il salvataggio usa una copia dello stato. Il ripristino controlla versione, ID e valori prima di applicare l'intero insieme. Le sessioni in versione 1 recuperano gli undici valori originali e inizializzano gli altri ai valori di fabbrica. L'analisi e i controlli prima inattivi possono cambiare il suono. Uno stato vuoto della fase 3 lascia invariati i valori correnti. La posizione di riproduzione, il BPM dell'host e le rampe in corso sono transitori.
 
 La DLL VST2 scambia valori normalizzati e blocchi di stato con l'host. La versione VST3 usa il wrapper JUCE. La [suite di test](build.md) comprende un ripristino su una seconda istanza, una prova di automazione VST2 su Windows e la riproduzione di una curva VST3 nella DAW Ardour.

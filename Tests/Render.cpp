@@ -16,7 +16,7 @@ int main(int argc, char** argv)
     float mono;
     while (input.read(reinterpret_cast<char*>(&mono), sizeof mono))
     {
-        const auto pair = stereo.process({ mono, mono }, { 1, 0, 0 }, 120, 1, 1, 1, false);
+        const auto pair = stereo.process({ mono, mono }, {}, false);
         const float samples[] { pair.left, pair.right };
         output.write(reinterpret_cast<const char*>(samples), sizeof samples);
     }

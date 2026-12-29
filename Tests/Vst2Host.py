@@ -84,7 +84,9 @@ def test_audio(handle, effect):
 def test_parameters(handle, effect, call):
     global tempo_info
     names = [b"Width", b"Motion", b"Rate", b"Depth", b"Char", b"Bass",
-             b"Trans", b"Safe", b"Mix", b"OutGain", b"Sync"]
+             b"Trans", b"Safe", b"Mix", b"OutGain", b"Sync", b"Shape", b"Phase",
+             b"Human", b"OneShot", b"Trigger", b"LowMov", b"HighMov", b"MonoChk"]
+    names.extend(f"Curve{i}".encode() for i in range(1, 9))
     assert effect.flags & 32 and effect.params == len(names)
     for i, expected in enumerate(names):
         name = c.create_string_buffer(8)
@@ -135,6 +137,7 @@ def test_parameters(handle, effect, call):
 
 def test_stereo(handle, effect, call):
     effect.set(handle, 8, 1.0)  # Mix al 100%
+    effect.set(handle, 6, 0.0)  # Misura la coda senza protezione dei transienti
     assert call(10, option=48000) and call(11, value=128) and call(12, value=1)
     try:
         assert call(52) == 28800
@@ -145,6 +148,11 @@ def test_stereo(handle, effect, call):
         assert abs(left[0] - right[0]) > 0.001
         assert max(abs(left[i] - right[i]) for i in range(1, 2048)) > 0.01
         assert all(abs((left[i] + right[i]) / 2 - impulse[i]) < 1e-6 for i in range(2048))
+        effect.set(handle, 18, 1.0)  # Mono Check, dopo la rampa
+        negative = (Float * 2048)(*([-0.25] * 2048))
+        effect.replace(handle, Channels(impulse, negative), outputs, len(impulse))
+        assert left[1024:2048] == right[1024:2048]
+        assert all(abs(left[i] + 0.125) < 1e-6 for i in range(1024, 2048))
         assert call(44, value=1)
         effect.replace(handle, Channels(impulse, impulse), outputs, 2048)
         assert left[512:2048] == right[512:2048] == impulse[512:2048]

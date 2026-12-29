@@ -1,18 +1,11 @@
 #pragma once
 
 #include "Source/Parameters.h"
+#include "Controls.h"
 #include <cmath>
 
 namespace parallax
 {
-    // Valori per il DSP. Le percentuali sono rapporti, Output Gain è lineare.
-    struct Controls
-    {
-        float width, motion, rateHz, depth;
-        std::array<float, 3> character;
-        float bassMonoHz, transientPreserve, monoSafe, mix, gain;
-    };
-
     class ParameterSmoothing
     {
     public:
@@ -38,13 +31,22 @@ namespace parallax
             const auto synced = division > 0 && division < beats.size() && std::isfinite(bpm) && bpm > 0;
             ramps[width].setTargetValue(read(width) * 0.01f);
             ramps[motion].setTargetValue(read(motion) * 0.01f);
-            ramps[rate].setTargetValue(synced ? float(bpm / (60.0 * beats[division])) : read(rate));
+            ramps[rate].setTargetValue(synced ? float(std::min(40.0, bpm / (60.0 * beats[division]))) : read(rate));
             ramps[depth].setTargetValue(read(depth) * 0.01f);
             ramps[bassMono].setTargetValue(read(bassMono));
             ramps[transientPreserve].setTargetValue(read(transientPreserve) * 0.01f);
             ramps[monoSafe].setTargetValue(read(monoSafe));
             ramps[mix].setTargetValue(read(mix) * 0.01f);
             ramps[outputGain].setTargetValue(juce::Decibels::decibelsToGain(read(outputGain)));
+            ramps[phaseOffset].setTargetValue(read(phaseOffset) / 360.0f);
+            ramps[monoCheck].setTargetValue(read(monoCheck));
+            for (auto k : { humanize, lowMotion, highMotion })
+                ramps[k].setTargetValue(read(k) * 0.01f);
+            for (int i = curve0; i <= curve7; ++i)
+                ramps[i].setTargetValue(read(Key(i)) * 0.01f);
+            selectedWave = Wave(int(read(shape)));
+            shot = read(oneShot) > 0;
+            restart = read(trigger) > 0;
 
             // Una rampa per profilo evita di passare dal profilo intermedio
             // durante una transizione diretta Natural -> Diffuse.
@@ -55,9 +57,20 @@ namespace parallax
 
         Controls next() noexcept
         {
-            return { step(width), step(motion), step(rate), step(depth),
-                     { step(count), step(count + 1), step(count + 2) },
-                     step(bassMono), step(transientPreserve), step(monoSafe), step(mix), step(outputGain) };
+            Controls c { step(width), step(motion), step(rate), step(depth),
+                         { step(count), step(count + 1), step(count + 2) },
+                         step(bassMono), step(transientPreserve), step(monoSafe), step(mix), step(outputGain) };
+            c.shape = selectedWave;
+            c.phaseOffset = step(phaseOffset);
+            c.humanize = step(humanize);
+            c.lowMotion = step(lowMotion);
+            c.highMotion = step(highMotion);
+            c.monoCheck = step(monoCheck);
+            c.oneShot = shot;
+            c.trigger = restart;
+            for (size_t i = 0; i < c.curve.size(); ++i)
+                c.curve[i] = step(curve0 + int(i));
+            return c;
         }
 
     private:
@@ -65,5 +78,7 @@ namespace parallax
         float step(int index) noexcept { return ramps[static_cast<size_t>(index)].getNextValue(); }
         std::array<std::atomic<float>*, count> raw {};
         std::array<juce::SmoothedValue<float>, count + 3> ramps;
+        Wave selectedWave = Wave::sine;
+        bool shot = false, restart = false;
     };
 }

@@ -6,7 +6,7 @@ namespace parallax
 {
     namespace
     {
-        constexpr int schemaVersion = 1;
+        constexpr int schemaVersion = 2;
     }
 
     State::ParameterLayout makeLayout()
@@ -16,13 +16,14 @@ namespace parallax
         {
             const auto& d = definitions[i];
             const juce::ParameterID id { d.id, 1 };
-            if (i == monoSafe)
+            if (i == monoSafe || i == oneShot || i == trigger || i == monoCheck)
                 layout.add(std::make_unique<juce::AudioParameterBool>(id, d.name, d.initial != 0));
-            else if (i == character || i == rateSync)
+            else if (i == character || i == rateSync || i == shape)
             {
                 const auto options = i == character
                     ? juce::StringArray { "Natural", "Soft", "Diffuse" }
-                    : juce::StringArray { "Free", "1/1", "1/2", "1/4", "1/8", "1/16" };
+                    : i == rateSync ? juce::StringArray { "Free", "1/1", "1/2", "1/4", "1/8", "1/16" }
+                    : juce::StringArray { "Sine", "Triangle", "Square", "Random", "Draw" };
                 layout.add(std::make_unique<juce::AudioParameterChoice>(id, d.name, options, int(d.initial)));
             }
             else
@@ -51,16 +52,29 @@ namespace parallax
             return false;
 
         const auto xml = juce::AudioProcessor::getXmlFromBinary(data, bytes);
-        if (! xml || ! xml->hasTagName("ParallaxState")
-            || xml->getStringAttribute("version") != juce::String(schemaVersion))
+        if (! xml || ! xml->hasTagName("ParallaxState"))
+            return false;
+        const auto version = xml->getStringAttribute("version");
+        const bool legacy = version == "1";
+        if (! legacy && version != juce::String(schemaVersion))
             return false;
 
         // Validare l'intero stato prima di cambiare anche un solo parametro.
         auto tree = juce::ValueTree::fromXml(*xml);
-        if (tree.getNumChildren() != count)
+        const int expected = legacy ? shape : count;
+        if (tree.getNumChildren() != expected)
             return false;
-        for (const auto& d : definitions)
+        for (int i = 0; i < count; ++i)
         {
+            const auto& d = definitions[i];
+            if (i >= expected)
+            {
+                juce::ValueTree added("PARAM");
+                added.setProperty("id", d.id, nullptr);
+                added.setProperty("value", d.initial, nullptr);
+                tree.appendChild(added, nullptr);
+                continue;
+            }
             const auto child = tree.getChildWithProperty("id", d.id);
             if (! child.hasType("PARAM"))
                 return false;
@@ -73,6 +87,7 @@ namespace parallax
                 || v < d.low || v > d.high || (d.step == 1 && v != std::floor(v)))
                 return false;
         }
+        tree.setProperty("version", schemaVersion, nullptr);
         state.replaceState(tree);
         return true;
     }

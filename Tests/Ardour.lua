@@ -9,7 +9,7 @@ local function port(instance, name)
     error(name .. " non esposto dal VST3")
 end
 
-local low, high, width_value
+local low, high, width_value, node_value
 assert(create_session(session_dir, "ParallaxSession", 48000), "Creazione sessione fallita")
 do
     local master = Session:master_out()
@@ -24,6 +24,10 @@ do
     -- Cerca la porta pubblicata da VST3, senza assumere l'ordine del wrapper.
     local instance = inserted:to_plugininsert():plugin(0)
     local width = port(instance, "Width")
+    local node = port(instance, "Curve 1")
+    local _, _, bounds = ARDOUR.LuaAPI.plugin_automation(inserted, node)
+    node_value = bounds.lower + (bounds.upper - bounds.lower) * 0.25
+    assert(ARDOUR.LuaAPI.set_processor_param(inserted, node, node_value), "Punto Draw rifiutato")
     local _, _, range = ARDOUR.LuaAPI.plugin_automation(inserted, width)
     width_value = range.lower + (range.upper - range.lower) * 0.75
     assert(ARDOUR.LuaAPI.set_processor_param(inserted, width, width_value), "Width rifiutato")
@@ -79,6 +83,8 @@ do
     local instance = inserted:to_plugininsert():plugin(0)
     local width = instance:get_parameter(port(instance, "Width"))
     assert(math.abs(width - width_value) < 0.001, "Width non ripristinato")
+    assert(math.abs(instance:get_parameter(port(instance, "Curve 1")) - node_value) < 0.001,
+           "Traiettoria Draw non ripristinata")
     local _, curve = ARDOUR.LuaAPI.plugin_automation(inserted, port(instance, "Output Gain"))
     assert(math.abs(curve:eval(Temporal.timepos_t(12000)) - low) < 0.001 and
            math.abs(curve:eval(Temporal.timepos_t(72000)) - high) < 0.001, "Curva non ripristinata")

@@ -7,7 +7,9 @@ namespace parallax
 {
     // L'indice fa parte del contratto con VST2. Aggiungere i nuovi controlli in coda.
     enum Key { width, motion, rate, depth, character, bassMono, transientPreserve,
-               monoSafe, mix, outputGain, rateSync, count };
+               monoSafe, mix, outputGain, rateSync, shape, phaseOffset, humanize, oneShot,
+               trigger, lowMotion, highMotion, monoCheck, curve0, curve1, curve2, curve3,
+               curve4, curve5, curve6, curve7, count };
 
     struct Definition
     {
@@ -29,7 +31,23 @@ namespace parallax
         { "monoSafe",          "Mono Safe",          "Safe",    "",   0,       1, 1,      1 },
         { "mix",               "Mix",                "Mix",     "%",  0,     100, 0.1f, 100 },
         { "outputGain",        "Output Gain",        "OutGain", "dB",-24,     12, 0.1f,   0 },
-        { "rateSync",          "Rate Sync",          "Sync",    "",   0,       5, 1,      0 }
+        { "rateSync",          "Rate Sync",          "Sync",    "",   0,       5, 1,      0 },
+        { "shape",             "Shape",              "Shape",   "",   0,       4, 1,      0 },
+        { "phaseOffset",       "Phase Offset",       "Phase",   "deg",0,     360, 1,    180 },
+        { "humanize",          "Humanize",           "Human",   "%",  0,     100, 0.1f,   0 },
+        { "oneShot",           "One Shot",           "OneShot", "",   0,       1, 1,      0 },
+        { "trigger",           "Trigger",            "Trigger", "",   0,       1, 1,      0 },
+        { "lowMotion",         "Low Motion",         "LowMov",  "%",  0,     100, 0.1f,   0 },
+        { "highMotion",        "High Motion",        "HighMov", "%",  0,     100, 0.1f, 100 },
+        { "monoCheck",         "Mono Check",         "MonoChk", "",   0,       1, 1,      0 },
+        { "curve0",            "Curve 1",            "Curve1",  "%",-100,     100, 1,      0 },
+        { "curve1",            "Curve 2",            "Curve2",  "%",-100,     100, 1,     71 },
+        { "curve2",            "Curve 3",            "Curve3",  "%",-100,     100, 1,    100 },
+        { "curve3",            "Curve 4",            "Curve4",  "%",-100,     100, 1,     71 },
+        { "curve4",            "Curve 5",            "Curve5",  "%",-100,     100, 1,      0 },
+        { "curve5",            "Curve 6",            "Curve6",  "%",-100,     100, 1,    -71 },
+        { "curve6",            "Curve 7",            "Curve7",  "%",-100,     100, 1,   -100 },
+        { "curve7",            "Curve 8",            "Curve8",  "%",-100,     100, 1,    -71 }
     }};
 
     using State = juce::AudioProcessorValueTreeState;

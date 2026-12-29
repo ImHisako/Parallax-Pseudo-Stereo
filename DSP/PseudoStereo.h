@@ -1,5 +1,9 @@
 #pragma once
 
+#include "Analysis.h"
+#include "Controls.h"
+#include "Correlation.h"
+#include "Motion.h"
 #include <algorithm>
 #include <array>
 #include <cmath>
@@ -7,11 +11,6 @@
 
 namespace parallax
 {
-    struct Stereo
-    {
-        float left, right;
-    };
-
     // y[n] = g x[n] + x[n-D] - g y[n-D]. Un solo anello per sezione.
     class AllPass
     {
@@ -80,10 +79,10 @@ namespace parallax
         float previousHz = 0;
     };
 
-    class PseudoStereo
+    class Decorrelator
     {
     public:
-        void prepare(double rate)
+        void prepare(double rate, bool upper)
         {
             // Le prime tre coppie riprendono il laboratorio a 48 kHz.
             const int delaysA[] { 31, 73, 137, 59, 101 };
@@ -92,26 +91,14 @@ namespace parallax
             const float gainsB[] { -0.45f, 0.55f, -0.35f, 0.38f, -0.47f };
             for (size_t i = 0; i < a.size(); ++i)
             {
-                a[i].prepare(rate, delaysA[i], gainsA[i]);
-                b[i].prepare(rate, delaysB[i], gainsB[i]);
+                a[i].prepare(rate, upper ? delaysA[i] / 2 : delaysA[i], gainsA[i]);
+                b[i].prepare(rate, upper ? delaysB[i] / 2 : delaysB[i], gainsB[i]);
             }
-            bass.prepare(rate);
-            release = static_cast<float>(1.0 - std::exp(-1.0 / (0.050 * rate)));
-            sideTrim = outputTrim = 1.0f;
-            bypassStep = static_cast<float>(1.0 / (0.010 * rate));
-            bypass = 0;
-            ready = true;
         }
 
-        Stereo process(Stereo dry, const std::array<float, 3>& character, float cutoffHz,
-                       float width, float mix, float gain, bool bypassed) noexcept
+        float process(float input, const std::array<float, 3>& character) noexcept
         {
-            if (! ready)
-                return dry;
-            // Tenere calde anche le sezioni 4 e 5 evita di riavviare la coda
-            // passando da Natural a Soft o Diffuse a metà di un blocco.
-            float x = 0.5f * dry.left + 0.5f * dry.right;
-            float y = x;
+            float x = input, y = input;
             float difference = 0;
             for (size_t i = 0; i < a.size(); ++i)
             {
@@ -120,10 +107,52 @@ namespace parallax
                 if (i >= 2)
                     difference += character[i - 2] * depth[i - 2] * (x - y);
             }
-            const float side = 0.5f * bass.process(difference, cutoffHz);
-            const float delta = side * width * mix * gain;
-            const float l = gain * dry.left;
-            const float r = gain * dry.right;
+            return 0.5f * difference;
+        }
+
+    private:
+        static constexpr std::array<float, 3> depth { 0.40f, 0.27f, 0.55f };
+        std::array<AllPass, 5> a, b;
+    };
+
+    class PseudoStereo
+    {
+    public:
+        void prepare(double rate)
+        {
+            analysis.prepare({ rate });
+            bands[0].prepare(rate, false);
+            bands[1].prepare(rate, true);
+            adaptation.prepare(rate);
+            bass.prepare(rate);
+            movingBass.prepare(rate);
+            oscillator.prepare(rate);
+            release = static_cast<float>(1.0 - std::exp(-1.0 / (0.050 * rate)));
+            sideTrim = outputTrim = 1.0f;
+            bypassStep = static_cast<float>(1.0 / (0.010 * rate));
+            bypass = 0;
+            ready = true;
+        }
+
+        Stereo process(Stereo dry, const Controls& c, bool bypassed) noexcept
+        {
+            if (! ready)
+                return dry;
+            if (! std::isfinite(dry.left)) dry.left = 0;
+            if (! std::isfinite(dry.right)) dry.right = 0;
+            const auto allowed = analysis.process(0.5f * (dry.left + dry.right),
+                                                  0.5f * (dry.left - dry.right), c.transientPreserve);
+            // Togliere i bassi anche prima della modulazione evita di
+            // trasportarli sopra il taglio con un movimento veloce.
+            const float movingLow = movingBass.process(allowed[0], c.bassMonoHz);
+            const float pan = oscillator.process(c);
+            const float spread = bands[0].process(allowed[0], c.character)
+                               + bands[1].process(allowed[1], c.character)
+                               + pan * (c.lowMotion * movingLow + c.highMotion * allowed[1]);
+            const float side = bass.process(spread, c.bassMonoHz);
+            const float delta = side * c.width * c.mix * adaptation.get() * c.gain;
+            const float l = c.gain * dry.left;
+            const float r = c.gain * dry.right;
 
             // Prima si riduce solo il Side aggiunto. Se il segnale diretto
             // supera il fondo scala si applica lo stesso fattore a L e R.
@@ -137,12 +166,26 @@ namespace parallax
             const Stereo out { std::clamp(wetL * outputTrim, -1.0f, 1.0f),
                                std::clamp(wetR * outputTrim, -1.0f, 1.0f) };
 
+            adaptation.observe(out, ! bypassed && c.width * c.mix > 0.0001f, c.monoSafe);
+
             bypass = std::clamp(bypass + (bypassed ? bypassStep : -bypassStep), 0.0f, 1.0f);
             if (bypass == 1.0f)
                 return dry;
-            return { out.left + bypass * (dry.left - out.left),
-                     out.right + bypass * (dry.right - out.right) };
+            // Il monitor non alimenta il feedback. A rampa completa usare
+            // lo stesso campione per entrambi i canali, senza residui di Side.
+            const float centre = 0.5f * (out.left + out.right);
+            const auto monitor = [&](float channel)
+            {
+                return c.monoCheck >= 1 ? centre : channel + c.monoCheck * (centre - channel);
+            };
+            const float left = monitor(out.left), right = monitor(out.right);
+            return { left + bypass * (dry.left - left),
+                     right + bypass * (dry.right - right) };
         }
+
+        const Analysis& getAnalysis() const noexcept { return analysis; }
+        CorrelationReading correlation() const noexcept { return adaptation.correlation(); }
+        float widthFactor() const noexcept { return adaptation.get(); }
 
     private:
         float recover(float previous, float required) const noexcept
@@ -151,9 +194,11 @@ namespace parallax
             return std::min(required, next == previous ? 1.0f : next);
         }
 
-        static constexpr std::array<float, 3> depth { 0.40f, 0.27f, 0.55f };
-        std::array<AllPass, 5> a, b;
-        SideHighPass bass;
+        Analysis analysis;
+        std::array<Decorrelator, 2> bands;
+        AdaptiveWidth adaptation;
+        SideHighPass bass, movingBass;
+        Motion oscillator;
         bool ready = false;
         float release = 0, sideTrim = 1, outputTrim = 1, bypass = 0, bypassStep = 0;
     };
