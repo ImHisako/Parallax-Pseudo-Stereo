@@ -24,7 +24,11 @@ def render(effect, source, rate, size, reset):
 
 
 def verify(bundle):
-    effect = load_plugin(str(bundle))
+    # Il filtro Windows di Pedalboard 0.9.26 richiede un file .vst3.
+    # Apri il modulo x64 in sede senza modificare il bundle per le DAW.
+    module = bundle / "Contents" / "x86_64-win" / "Parallax.vst3"
+    assert module.is_file(), module
+    effect = load_plugin(str(module))
     assert effect.is_effect and not effect.is_instrument
     t = np.arange(16387, dtype=np.float64)
     x = (0.09 * np.cos(0.13 * t) + 0.04 * np.sin(0.37 * t)).astype(np.float32)
@@ -47,7 +51,7 @@ def verify(bundle):
     assert state
     del effect
 
-    restored = load_plugin(str(bundle))
+    restored = load_plugin(str(module))
     restored.raw_state = state
     y = render(restored, dual, 48000, 128, False)
     for name, value in (("Width", 0.75), ("Motion", 0.45)):

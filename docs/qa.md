@@ -26,7 +26,7 @@ Il [workflow](../.github/workflows/build.yml) interrompe la build in caso di err
 | [Segnali estremi](../Tests/QualityTests.cpp) | Silenzio, DC, ±1, opposizione di fase, float subnormali, NaN, infiniti, sovraccarico e successivo ritorno a un segnale ordinario. La rappresentazione binaria delle uscite rivela eventuali subnormali anche se la CPU li tratterebbe come zero durante i calcoli. |
 | [Callback](../Tests/RealtimeTests.cpp) | Gli stessi controlli su memoria e lock usati nella [fase 11](ottimizzazione.md) sorvegliano anche il reset. |
 | [DLL VST2](../Tests/Vst2Host.py) | L'host indipendente apre la DLL e il suo editor. Verifica blocchi di 4.101 campioni suddivisi con capacità 1, 128, 257 e 2.048, ingresso R assente, latenza e ripristino dello stato dopo distruzione dell'istanza. |
-| [VST3 Windows](../Tests/Vst3Host.py) | [Pedalboard](https://spotify.github.io/pedalboard/reference/pedalboard.html) carica il bundle Release. Elabora doppio mono e stereo, varia Width e Motion, salva lo stato e lo applica a una nuova istanza. Controlla segnale, latenza e parametri. |
+| [VST3 Windows](../Tests/Vst3Host.py) | [Pedalboard](https://spotify.github.io/pedalboard/reference/pedalboard.html) carica il modulo x64 del bundle Release. Elabora doppio mono e stereo, varia Width e Motion, salva lo stato e lo applica a una nuova istanza. Controlla segnale, latenza e parametri. |
 | [Ardour 8](../Tests/Ardour.lua) | Il VST3 viene inserito sul master stereo. Durante la riproduzione il test legge il guadagno automatizzato. Dopo salvataggio, chiusura e riapertura verifica preset, Width, Motion, primo nodo Draw e curva di guadagno. Backend Dummy senza ingresso fisico. |
 | [Stabilità](../Tests/Soak.cpp) | Le build Release elaborano 345.600.000 campioni per canale, equivalenti a due ore a 48 kHz, senza reset, editor o BPM. La dimensione dei blocchi varia da 1 a 1.024. Cambiano sei parametri ogni secondo e il bypass interviene ogni 13 secondi. Controlli su livello, errore del Mid, continuità, presenza del Side e ritorno al dry. |
 
@@ -35,6 +35,8 @@ Per la prova prolungata, il salto massimo tra campioni consecutivi deve restare 
 ## Riproduzione delle prove su Windows
 
 Dopo la [build Release](build.md), dalla radice del progetto con Python 3.12 x64 e una directory di build locale.
+
+Su Windows [lo scanner di Pedalboard 0.9.26](https://github.com/spotify/pedalboard/blob/05e8f0b3c4851e77485d7e842dc0355b44106471/pedalboard/juce_overrides/juce_PatchedVST3PluginFormat.cpp) accetta un file con estensione VST3. Lo script seleziona `Contents/x86_64-win/Parallax.vst3` nella cartella passata come argomento. Per l'installazione in una DAW conservare la cartella completa.
 
 ```powershell
 ctest --test-dir build -C Release --output-on-failure --no-tests=error
