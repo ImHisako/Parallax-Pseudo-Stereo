@@ -83,7 +83,7 @@ jobs:
             exit 1
           fi
 
-      - name: Verifica il VST3 e riproduci una curva di automazione in Ardour
+      - name: Verifica automazione VST3 e riapertura della sessione in Ardour
         if: runner.os == 'Linux'
         run: |
           mkdir -p "$HOME/.vst3"
@@ -94,6 +94,7 @@ jobs:
           xvfb-run -a "$scanner" -f -v "$HOME/.vst3/Parallax.vst3"
           if ! timeout 90s xvfb-run -a ardour8-lua Tests/Ardour.lua 2>&1 | tee build/ardour.log ||
              ! grep -q PARALLAX_AUTOMATION_OK build/ardour.log ||
+             ! grep -q PARALLAX_SESSION_OK build/ardour.log ||
              ! grep -q PARALLAX_ARDOUR_OK build/ardour.log; then
             tail -15 build/ardour.log | while IFS= read -r line; do echo "::error::$line"; done
             exit 1

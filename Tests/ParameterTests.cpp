@@ -139,6 +139,14 @@ namespace
             ramp.updateTargets(bpm);
             require(near(advance(960).rateHz, 0.75f), "Rate libero senza tempo valido");
         }
+        change(plugin, p::rateSync, 0);
+        change(plugin, p::width, 0);
+        ramp.updateTargets(120);
+        const auto interrupted = advance(240);
+        require(near(interrupted.width, 1.5f) && near(interrupted.rateHz, 0.75f), "Rate Free");
+        change(plugin, p::width, 200);
+        ramp.updateTargets(120);
+        require(near(advance(480).width, 1.75f), "Salto al cambio di bersaglio durante la rampa");
     }
 
     void audioRamp(double sampleRate)

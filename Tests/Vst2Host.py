@@ -13,6 +13,7 @@ Process = c.CFUNCTYPE(None, Ptr, c.POINTER(c.POINTER(Float)), c.POINTER(c.POINTE
 SetParameter = c.CFUNCTYPE(None, Ptr, c.c_uint32, Float)
 GetParameter = c.CFUNCTYPE(Float, Ptr, c.c_uint32)
 events = []
+tempo_info = None
 
 
 class Effect(c.Structure):
@@ -30,6 +31,8 @@ class Effect(c.Structure):
 def host(effect, opcode, index, value, data, option):
     if opcode in (0, 7, 43, 44):
         events.append((opcode, index, value))
+    if opcode == 7 and tempo_info is not None:
+        return c.addressof(tempo_info)
     return {1: 2400, 16: 48000, 17: 128}.get(opcode, 0)
 
 
@@ -79,6 +82,7 @@ def test_audio(handle, effect):
 
 
 def test_parameters(handle, effect, call):
+    global tempo_info
     names = [b"Width", b"Motion", b"Rate", b"Depth", b"Char", b"Bass",
              b"Trans", b"Safe", b"Mix", b"OutGain", b"Sync"]
     assert effect.flags & 32 and effect.params == len(names)
@@ -113,7 +117,19 @@ def test_parameters(handle, effect, call):
             assert 0.125 < channel[0] < 0.127
             assert all(channel[i] <= channel[i + 1] for i in range(959))
             assert abs(channel[959] - 0.5) < 1e-5 and abs(channel[1023] - 0.5) < 1e-5
+        # VstTimeInfo x64 con BPM valido, poi ritorno alla modalità Free.
+        tempo_info = (c.c_double * 11)()
+        tempo_info[4] = 120.0
+        c.c_int32.from_buffer(tempo_info, 84).value = 1 << 10
+        events.clear()
+        effect.replace(handle, Channels(signal, signal), outputs, 128)
+        assert events == [(7, 0, 1024)]
+        effect.set(handle, 10, 0.0)
+        events.clear()
+        effect.replace(handle, Channels(signal, signal), outputs, 128)
+        assert not events, "Rate libero deve funzionare senza chiamate all'host"
     finally:
+        tempo_info = None
         call(12, value=0)
 
 

@@ -1,5 +1,15 @@
 -- ardour8-lua avvia il motore con il backend Dummy e un master stereo.
 local session_dir = assert(os.getenv("RUNNER_TEMP")) .. "/ParallaxSession"
+local function port(instance, name)
+    for i = 0, instance:parameter_count() - 1 do
+        if instance:parameter_label(i) == name then
+            return i
+        end
+    end
+    error(name .. " non esposto dal VST3")
+end
+
+local low, high, width_value
 assert(create_session(session_dir, "ParallaxSession", 48000), "Creazione sessione fallita")
 do
     local master = Session:master_out()
@@ -13,13 +23,11 @@ do
 
     -- Cerca la porta pubblicata da VST3, senza assumere l'ordine del wrapper.
     local instance = inserted:to_plugininsert():plugin(0)
-    local gain = nil
-    for i = 0, instance:parameter_count() - 1 do
-        if instance:parameter_label(i) == "Output Gain" then
-            gain = i
-        end
-    end
-    assert(gain, "Output Gain non esposto dal VST3")
+    local width = port(instance, "Width")
+    local _, _, range = ARDOUR.LuaAPI.plugin_automation(inserted, width)
+    width_value = range.lower + (range.upper - range.lower) * 0.75
+    assert(ARDOUR.LuaAPI.set_processor_param(inserted, width, width_value), "Width rifiutato")
+    local gain = port(instance, "Output Gain")
     local _, curve, desc = ARDOUR.LuaAPI.plugin_automation(inserted, gain)
     local parameter = Evoral.Parameter(ARDOUR.AutomationType.PluginAutomation, 0, gain)
     local control = inserted:to_automatable():automation_control(parameter, false)
@@ -27,8 +35,8 @@ do
 
     -- Due tratti costanti separati da una rampa. Leggi il valore del plugin
     -- durante la riproduzione, non soltanto quello scritto nella curva.
-    local low = desc.lower + (desc.upper - desc.lower) * 0.25
-    local high = desc.lower + (desc.upper - desc.lower) * 0.75
+    low = desc.lower + (desc.upper - desc.lower) * 0.25
+    high = desc.lower + (desc.upper - desc.lower) * 0.75
     curve:clear_list()
     curve:add(Temporal.timepos_t(0), low, false, false)
     curve:add(Temporal.timepos_t(24000), low, false, false)
@@ -54,6 +62,27 @@ do
     assert(first and last and math.abs(first - low) < tolerance and math.abs(last - high) < tolerance,
            "Il parametro VST3 non segue l'automazione in riproduzione")
     print("PARALLAX_AUTOMATION_OK")
+    for i = 1, 200 do
+        if not Session:transport_rolling() then break end
+        sleep(0.01)
+    end
+    assert(not Session:transport_rolling(), "Trasporto ancora in movimento")
+    assert(Session:save_state("", false, false, false, false, false) == 0, "Sessione non salvata")
+end
+collectgarbage()
+close_session()
+
+assert(load_session(session_dir, "ParallaxSession"), "Riapertura della sessione fallita")
+do
+    local inserted = Session:master_out():nth_plugin(0)
+    assert(not inserted:isnil() and inserted:name() == "Parallax", "VST3 non ripristinato")
+    local instance = inserted:to_plugininsert():plugin(0)
+    local width = instance:get_parameter(port(instance, "Width"))
+    assert(math.abs(width - width_value) < 0.001, "Width non ripristinato")
+    local _, curve = ARDOUR.LuaAPI.plugin_automation(inserted, port(instance, "Output Gain"))
+    assert(math.abs(curve:eval(Temporal.timepos_t(12000)) - low) < 0.001 and
+           math.abs(curve:eval(Temporal.timepos_t(72000)) - high) < 0.001, "Curva non ripristinata")
+    print("PARALLAX_SESSION_OK")
 end
 collectgarbage()
 close_session()
