@@ -72,7 +72,7 @@ jobs:
             exit 1
           fi
 
-      - name: CTest - parametri, stato, audio, editor, pacchetti e host VST2 su Windows
+      - name: CTest - stereo, automazione, stato, editor, pacchetti e DLL VST2 su Windows
         run: |
           test_command=(ctest --test-dir build -C "$CONFIG" --output-on-failure --no-tests=error --timeout 90)
           if [[ "$RUNNER_OS" == Linux ]]; then

@@ -53,6 +53,7 @@ namespace
         int blockSize = 512;
         juce::AudioBuffer<float> scratch { 2, 512 };
         juce::MidiBuffer midi;
+        std::atomic<bool> bypassed { false };
         vst_host_callback host;
         juce::MemoryBlock chunk;
         inline static thread_local const Vst2Instance* receiving = nullptr;
@@ -180,6 +181,11 @@ namespace
                         else
                             self->processor.releaseResources();
                         return 1;
+                    case VST_EFFECT_OPCODE_BYPASS:
+                        self->bypassed.store(value != 0, std::memory_order_relaxed);
+                        return 1;
+                    case VST_EFFECT_OPCODE_TAIL_SAMPLES:
+                        return static_cast<intptr_t>(self->sampleRate * self->processor.getTailLengthSeconds());
                     case VST_EFFECT_OPCODE_WINDOW_GETRECT:
                     case VST_EFFECT_OPCODE_WINDOW_CREATE:
                         if (data == nullptr)
@@ -238,7 +244,10 @@ namespace
                 block.copyFrom(0, 0, inputs[0] + offset, count);
                 block.copyFrom(1, 0, (inputs[1] ? inputs[1] : inputs[0]) + offset, count);
                 self.midi.clear();
-                self.processor.processBlock(block, self.midi);
+                if (self.bypassed.load(std::memory_order_relaxed))
+                    self.processor.processBlockBypassed(block, self.midi);
+                else
+                    self.processor.processBlock(block, self.midi);
                 for (int ch = 0; ch < 2; ++ch)
                 {
                     const auto* src = block.getReadPointer(ch);

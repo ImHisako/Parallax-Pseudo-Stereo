@@ -19,10 +19,22 @@ bool ParallaxProcessor::isBusesLayoutSupported(const BusesLayout& layout) const
 void ParallaxProcessor::prepareToPlay(double sampleRate, int)
 {
     smoothing.prepare(sampleRate);
+    stereo.prepare(sampleRate);
 }
 
 void ParallaxProcessor::processBlock(juce::AudioBuffer<float>& buffer, juce::MidiBuffer&)
 {
+    render(buffer, false);
+}
+
+void ParallaxProcessor::processBlockBypassed(juce::AudioBuffer<float>& buffer, juce::MidiBuffer&)
+{
+    render(buffer, true);
+}
+
+void ParallaxProcessor::render(juce::AudioBuffer<float>& buffer, bool bypassed)
+{
+    juce::ScopedNoDenormals noDenormals;
     const int frames = buffer.getNumSamples();
     if (frames == 0)
         return;
@@ -42,9 +54,11 @@ void ParallaxProcessor::processBlock(juce::AudioBuffer<float>& buffer, juce::Mid
     for (int i = 0; i < frames; ++i)
     {
         const auto controls = smoothing.next();
-        // Il ramo wet arriva nella fase 5. Il guadagno agisce anche con Mix a zero.
-        left[i] *= controls.gain;
-        right[i] *= controls.gain;
+        const auto output = stereo.process({ left[i], right[i] }, controls.character,
+                                           controls.bassMonoHz, controls.width, controls.mix,
+                                           controls.gain, bypassed);
+        left[i] = output.left;
+        right[i] = output.right;
     }
 }
 

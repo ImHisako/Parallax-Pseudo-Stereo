@@ -171,8 +171,10 @@ namespace
             {
                 const auto t = float(std::min(1.0, ++processed / (0.020 * sampleRate)));
                 const auto expected = 0.5f * (1.0f + t * (std::pow(10.0f, -0.6f) - 1.0f));
-                require(near(buffer.getSample(0, i), expected) && near(buffer.getSample(1, i), -expected),
-                        "Guadagno discontinuo o dipendente dalla dimensione del blocco");
+                const auto mid = (buffer.getSample(0, i) + buffer.getSample(1, i)) * 0.5f;
+                require(near(mid, expected), "Rampa di guadagno alterata durante il cambio di Mix");
+                if (t == 1.0f)
+                    require(buffer.getSample(0, i) == buffer.getSample(1, i), "Coda con Mix a zero");
             }
         }
         plugin.releaseResources();

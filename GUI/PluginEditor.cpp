@@ -99,6 +99,6 @@ void ParallaxEditor::paint(juce::Graphics& g)
             g.drawText(parallax::definitions[order[i]].name, row(i).removeFromTop(20),
                        juce::Justification::centredLeft);
     g.setColour(juce::Colour(0xffc7cfdf));
-    g.drawText("Fase 4   /   Sul segnale diretto agisce Output Gain. Gli altri controlli sono automatizzabili.",
+    g.drawText("Fase 5   /   Attivi in ascolto   Width, Character, Bass Mono, Mix e Output Gain",
                24, 434, 696, 25, juce::Justification::centredLeft);
 }

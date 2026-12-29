@@ -61,6 +61,8 @@ int main()
     {
         juce::ScopedJuceInitialiser_GUI gui;
         ParallaxProcessor processor;
+        // Il controllo di trasparenza misura il percorso dry anche con il DSP attivo.
+        processor.parameters.getParameter("mix")->setValueNotifyingHost(0.0f);
         check(! processor.acceptsMidi() && ! processor.producesMidi(), "MIDI inatteso");
         auto invalid = processor.getBusesLayout();
         invalid.outputBuses.set(0, juce::AudioChannelSet::mono());
