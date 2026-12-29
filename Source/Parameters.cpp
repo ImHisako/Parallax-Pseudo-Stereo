@@ -6,7 +6,7 @@ namespace parallax
 {
     namespace
     {
-        constexpr int schemaVersion = 3;
+        constexpr int schemaVersion = 4;
     }
 
     State::ParameterLayout makeLayout()
@@ -17,7 +17,7 @@ namespace parallax
             const auto& d = definitions[i];
             const juce::ParameterID id { d.id, 1 };
             if (i == monoSafe || i == oneShot || i == trigger || i == monoCheck
-                || i == autoMode || i == referenceMatch)
+                || i == autoMode || i == referenceMatch || i == fullAutoPan || i == panReverse)
                 layout.add(std::make_unique<juce::AudioParameterBool>(id, d.name, d.initial != 0));
             else if (i == character || i == rateSync || i == shape)
             {
@@ -56,12 +56,13 @@ namespace parallax
         if (! xml || ! xml->hasTagName("ParallaxState"))
             return false;
         const auto version = xml->getStringAttribute("version");
-        if (version != "1" && version != "2" && version != juce::String(schemaVersion))
+        if (version != "1" && version != "2" && version != "3" && version != juce::String(schemaVersion))
             return false;
 
         // Validare l'intero stato prima di cambiare anche un solo parametro.
         auto tree = juce::ValueTree::fromXml(*xml);
-        const int expected = version == "1" ? shape : version == "2" ? autoMode : count;
+        const int expected = version == "1" ? shape : version == "2" ? autoMode
+                           : version == "3" ? fullAutoPan : count;
         if (tree.getNumChildren() != expected)
             return false;
         for (int i = 0; i < count; ++i)

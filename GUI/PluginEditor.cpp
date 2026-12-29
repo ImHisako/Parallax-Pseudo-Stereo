@@ -21,9 +21,12 @@ namespace
         { p::bassMono, 34, 484, 278, "Protegge le frequenze basse dalla nuova componente laterale." },
         { p::transientPreserve, 34, 541, 278, "Riduce l'apertura sugli attacchi, conservandone la posizione." },
         { p::character, 34, 598, 278, "Scegli una cascata naturale, delicata o diffusa." },
-        { p::monoSafe, 34, 658, 278, "Riduce la larghezza quando la correlazione rimane bassa." },
-        { p::motion, 359, 313, 330, "Alza Motion per ascoltare la traiettoria." },
-        { p::depth, 359, 370, 330, "Escursione del movimento laterale." },
+        { p::fullAutoPan, 34, 658, 138, "Muove tutta la voce. Usa Rate, Pan Depth e Mix. Lascia 6,1 dB di margine." },
+        { p::monoSafe, 182, 658, 130, "Riduce la larghezza quando la correlazione rimane bassa." },
+        { p::motion, 359, 313, 158, "Alza Motion per ascoltare la traiettoria dello pseudo-stereo." },
+        { p::panDepth, 531, 313, 158, "A 100% con Mix al massimo la voce arriva fino a un solo canale." },
+        { p::depth, 359, 370, 158, "Escursione del movimento dello pseudo-stereo." },
+        { p::panReverse, 531, 380, 158, "Inverte la direzione di Full Auto Pan." },
         { p::shape, 359, 427, 158, "Seleziona la forma del movimento. Draw usa i punti della curva." },
         { p::rateSync, 531, 427, 158, "Sincronizza il ciclo ai BPM. Senza tempo valido viene usato Rate." },
         { p::rate, 359, 484, 158, "Frequenza libera in Hz." },
@@ -174,6 +177,12 @@ void ParallaxEditor::addParameter(p::Key key)
 
 void ParallaxEditor::refresh()
 {
+    const bool fullPan = plugin.parameters.getRawParameterValue("fullAutoPan")->load() > 0;
+    for (auto k : { p::width, p::motion, p::depth, p::bassMono, p::transientPreserve, p::monoSafe,
+                    p::character, p::phaseOffset, p::lowMotion, p::highMotion, p::autoMode,
+                    p::referenceMatch, p::referenceDb })
+        controls[k]->setEnabled(! fullPan);
+    learn.setEnabled(! fullPan);
     const int active = edits.active();
     a.setToggleState(active == 0, juce::dontSendNotification);
     b.setToggleState(active == 1, juce::dontSendNotification);

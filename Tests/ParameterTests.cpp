@@ -69,7 +69,7 @@ namespace
         ParallaxProcessor source, restored;
         const float values[] = { 180, 90, 0.63f, 42, 2, 222, 38, 0, 15, -12, 4,
                                  4, 225, 42, 1, 1, 15, 65, 1, -92, 40, 20, -32, 0, 30, -85, 95,
-                                 1, 1, -19.5f };
+                                 1, 1, -19.5f, 1, 80, 1 };
         static_assert(std::size(values) == p::count);
         for (int i = 0; i < p::count; ++i)
             change(source, static_cast<p::Key>(i), values[i]);
@@ -125,6 +125,21 @@ namespace
         }
         change(restored, p::width, 33);
         xml->setAttribute("version", 3);
+        invalid(*xml);
+        auto v3 = juce::ValueTree::fromXml(*xml);
+        for (int i = p::fullAutoPan; i < p::count; ++i)
+            v3.removeChild(v3.getChildWithProperty("id", p::definitions[i].id), nullptr);
+        change(restored, p::fullAutoPan, 1);
+        juce::AudioProcessor::copyXmlToBinary(*v3.createXml(), state);
+        restored.setStateInformation(state.getData(), int(state.getSize()));
+        for (int i = 0; i < p::count; ++i)
+        {
+            const auto& d = p::definitions[i];
+            require(near(restored.parameters.getRawParameterValue(d.id)->load(),
+                         i < p::fullAutoPan ? values[i] : d.initial), "Migrazione v3 non riuscita");
+        }
+        change(restored, p::width, 33);
+        xml->setAttribute("version", 4);
         xml->getFirstChildElement()->setAttribute("value", "nan");
         invalid(*xml);
         xml->getFirstChildElement()->setAttribute("value", 999);

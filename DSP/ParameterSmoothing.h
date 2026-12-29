@@ -55,6 +55,9 @@ namespace parallax
             ramps[monoCheck].setTargetValue(read(monoCheck));
             ramps[autoMode].setTargetValue(read(autoMode));
             ramps[referenceMatch].setTargetValue(read(referenceMatch));
+            ramps[fullAutoPan].setTargetValue(read(fullAutoPan));
+            ramps[panDepth].setTargetValue(read(panDepth) * 0.01f);
+            ramps[panReverse].setTargetValue(read(panReverse));
             const auto reference = read(referenceDb);
             if (reference != lastReferenceDb)
             {
@@ -90,6 +93,9 @@ namespace parallax
             c.autoMode = step(autoMode);
             c.referenceMatch = step(referenceMatch);
             c.referencePower = step(referenceDb);
+            c.fullAutoPan = step(fullAutoPan);
+            c.panDepth = step(panDepth);
+            c.panReverse = step(panReverse);
             c.oneShot = shot;
             c.trigger = restart;
             for (size_t i = 0; i < c.curve.size(); ++i)

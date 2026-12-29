@@ -22,6 +22,7 @@ namespace parallax
             phase = 0;
             cycle = 0;
             output = 0;
+            full = 1;
             previousShot = previousTrigger = finished = false;
         }
 
@@ -37,10 +38,19 @@ namespace parallax
             if (! c.oneShot)
                 finished = false;
 
-            float target = 0;
+            float target = 0, panTarget = 0;
             if (! finished)
             {
-                if (audible && c.motion * c.depth > 0)
+                if (audible && c.fullAutoPan > 0)
+                {
+                    const double p = phase + c.humanize * noise(cycle + 91u) * 0.24 * phase * (1.0 - phase);
+                    // Il primo estremo è a destra. Un breve tratto piatto garantisce
+                    // il silenzio esatto sul canale opposto anche con rate frazionari.
+                    const float position = c.shape == Wave::sine ? float(std::cos(6.283185307179586 * p))
+                                         : c.shape == Wave::triangle ? -wave(p, c) : wave(p, c);
+                    panTarget = std::clamp(1.03f * position, -1.0f, 1.0f);
+                }
+                if (audible && c.motion * c.depth > 0 && c.fullAutoPan < 1)
                 {
                     // La deformazione si annulla a entrambi gli estremi del ciclo.
                     const double bend = c.humanize * noise(cycle + 91u) * 0.24;
@@ -62,6 +72,9 @@ namespace parallax
                 }
             }
 
+            // Limite di pendenza anche per Square e per le modifiche della forma.
+            const float step = float(500.0 * period);
+            full += std::clamp(panTarget - full, -step, step);
             // Filtra anche cambio di forma, reset, fronti della quadra e fine corsa.
             output += slew * (target - output);
             if (target == 0 && std::abs(output) < 1.e-8f)
@@ -69,6 +82,7 @@ namespace parallax
             return output;
         }
 
+        float fullPan() const noexcept { return full; }
         bool complete() const noexcept { return finished; }
 
     private:
@@ -111,7 +125,7 @@ namespace parallax
 
         double period = 0, phase = 0;
         uint32_t cycle = 0;
-        float slew = 0, output = 0;
+        float slew = 0, output = 0, full = 1;
         bool previousShot = false, previousTrigger = false, finished = false;
     };
 }

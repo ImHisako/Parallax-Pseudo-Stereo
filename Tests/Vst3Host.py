@@ -58,7 +58,12 @@ def verify(bundle):
         actual = param(restored, name).raw_value
         assert abs(actual - value) < 1e-4, (name, actual, value)
     assert np.max(np.abs(y[0] - y[1])) > 0.001
-    print("VST3_HOST_OK host=Pedalboard rates=3 state=ok latency=0")
+    param(restored, "full_auto_pan").raw_value = 1.0
+    signal = np.full((2, 200000), 0.125, dtype=np.float32)
+    sweep = render(restored, signal, 48000, 127, True)
+    for channel in sweep:
+        assert np.count_nonzero(channel == 0) > 1000, "Estremo del pan non raggiunto"
+    print("VST3_HOST_OK host=Pedalboard rates=3 state=ok latency=0 full_pan=ok")
 
 
 if __name__ == "__main__":

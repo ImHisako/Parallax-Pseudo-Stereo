@@ -187,7 +187,7 @@ namespace parallax
                 scene = dry;
                 return dry;
             }
-            const bool needSpectrum = c.transientPreserve > 0 || c.autoMode > 0;
+            const bool needSpectrum = c.fullAutoPan < 1 && (c.transientPreserve > 0 || c.autoMode > 0);
             const auto allowed = analysis.process(mid, original, c.transientPreserve, needSpectrum);
             // Togliere i bassi anche prima della modulazione evita di
             // trasportarli sopra il taglio con un movimento veloce.
@@ -207,15 +207,21 @@ namespace parallax
             const float margin = std::max(0.0f, 1.0f - std::max(std::abs(l), std::abs(r)));
             const float magnitude = std::abs(delta);
             sideTrim = recover(sideTrim, magnitude > margin ? margin / magnitude : 1.0f);
-            const float wetL = l + delta * sideTrim;
-            const float wetR = r - delta * sideTrim;
+            // Full Auto Pan sposta tutto il Mid, bassi inclusi. La media L/R resta
+            // costante prima del limitatore. Il dry stereo rimane intatto a Mix zero.
+            const float wet = c.fullAutoPan * c.mix;
+            const float position = oscillator.fullPan() * c.panDepth * (1 - 2 * c.panReverse);
+            const float voice = wet * (mid * c.gain);
+            const float spreadOnly = (1 - c.fullAutoPan) * (delta * sideTrim);
+            const float wetL = (1 - wet) * l + voice * (1 - position) + spreadOnly;
+            const float wetR = (1 - wet) * r + voice * (1 + position) - spreadOnly;
             const float peak = std::max(std::abs(wetL), std::abs(wetR));
             outputTrim = recover(outputTrim, peak > 1.0f ? 1.0f / peak : 1.0f);
             const Stereo out { std::clamp(wetL * outputTrim, -1.0f, 1.0f),
                                std::clamp(wetR * outputTrim, -1.0f, 1.0f) };
 
             scene = out;
-            adaptation.observe(out, ! bypassed && c.width * c.mix > 0.0001f, c.monoSafe);
+            adaptation.observe(out, ! bypassed && c.fullAutoPan < 1 && c.width * c.mix > 0.0001f, c.monoSafe);
 
             bypass = std::clamp(bypass + (bypassed ? bypassStep : -bypassStep), 0.0f, 1.0f);
             if (bypass == 1.0f)

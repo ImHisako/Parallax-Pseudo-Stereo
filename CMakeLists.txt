@@ -3,7 +3,7 @@ if(POLICY CMP0135)
     cmake_policy(SET CMP0135 NEW)
 endif()
 
-project(Parallax VERSION 0.7.0 LANGUAGES C CXX)
+project(Parallax VERSION 0.8.0 LANGUAGES C CXX)
 
 include(CTest)
 include(FetchContent)
@@ -89,6 +89,13 @@ endfunction()
 
 if(WIN32 AND CMAKE_SIZEOF_VOID_P EQUAL 8)
     add_subdirectory(Source/VST2)
+    add_executable(ParallaxMic WIN32 Source/MicApp.cpp Source/MicStream.h)
+    parallax_link_processor(ParallaxMic)
+    add_custom_command(TARGET ParallaxMic POST_BUILD
+        COMMAND "${CMAKE_COMMAND}" -E make_directory "${stage}/Mic"
+        COMMAND "${CMAKE_COMMAND}" -E copy "$<TARGET_FILE:ParallaxMic>" "${stage}/Mic/"
+        COMMAND "${CMAKE_COMMAND}" -E copy "${CMAKE_CURRENT_SOURCE_DIR}/docs/microfono.md" "${stage}/Mic/"
+        VERBATIM)
 endif()
 
 if(BUILD_TESTING)

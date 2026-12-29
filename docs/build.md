@@ -4,12 +4,15 @@ Il [workflow di GitHub Actions](../.github/workflows/build.yml) parte a ogni pus
 
 | Runner | Configurazioni | Compilatore e formati |
 | --- | --- | --- |
-| windows-2025 | Debug, Release | Visual Studio x64, VST2, VST3 e Standalone |
+| windows-2025 | Debug, Release | Visual Studio x64, VST2, VST3, Standalone e Parallax Mic |
+| windows-2025 | WaveRT x64 | Driver di sviluppo senza firma, InfVerif e Inf2Cat |
 | ubuntu-24.04 | Release | Clang, integrazione VST3 con Ardour 8 e test Standalone |
 
 CMake 3.22 o successivo acquisisce [JUCE 8](https://github.com/juce-framework/JUCE/tree/e929d107f59a7d14d826236bbe66fcc4ee46fdc8) tramite FetchContent e verifica il digest SHA-256 prima di estrarlo. Linux è usato esclusivamente per i test.
 
 Su Windows CMake compila anche il target `Parallax_VST2`. L'adattatore usa le [definizioni di Xaymar distribuite con DPF](https://github.com/DISTRHO/DPF/tree/b2db699be0a10fb06690313ac5e097bfb4fe5d66/distrho/src/xaymar-vst2), acquisite con versione e hash fissati. La licenza è inclusa accanto alla DLL. Il codice audio e l'editor JUCE sono condivisi con VST3 e Standalone. I test della DLL richiedono Python x64 3.9 o successivo, con Python 3.12 x64 configurato nel workflow.
+
+L'app [Parallax Mic](microfono.md) è inclusa in `Mic/ParallaxMic.exe`. Il job separato del [driver](../Driver/README.md) pubblica un archivio `UNSIGNED`. Non installa il dispositivo e non attiva microfoni. Il test `microphone` verifica il percorso mono → pan → PCM stereo, gli arresti, la ripresa della coda e la selezione delle uscite. Su Windows `microphone_ui` verifica anche l'avvio dell'app con acquisizione disattivata.
 
 ## Riprodurre i comandi dei runner
 
@@ -27,7 +30,7 @@ Le build macOS Intel e Apple Silicon sono rinviate alla fine del progetto. CMake
 
 ## Verifiche e download
 
-La [guida alla fase 12](qa.md) descrive i controlli sui 30 parametri e sul reset, il cambio di configurazione durante la stessa sessione di test, le prove con segnali estremi e subnormali, gli host Windows e il test offline di due ore di audio sul processore JUCE in Release.
+La [guida alla fase 12](qa.md) descrive i controlli sui parametri e sul reset, il cambio di configurazione durante la stessa sessione di test, le prove con segnali estremi e subnormali, gli host Windows e il test offline di due ore di audio sul processore JUCE in Release.
 
 Le [misure della fase 11](ottimizzazione.md) comprendono DFT di riferimento e prove SSE2 e scalari, sorveglianza del percorso audio, profilo Release con 1 e 20 istanze e una sessione di carico in Ardour. I riepiloghi di GitHub Actions indicano tempi e superamenti del budget. La verifica del budget su hardware reale è distinta dalla verifica funzionale della build.
 

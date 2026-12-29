@@ -37,6 +37,14 @@ add_executable(ParallaxQualityTests QualityTests.cpp)
 parallax_link_processor(ParallaxQualityTests)
 add_test(NAME quality COMMAND ParallaxQualityTests)
 
+add_executable(ParallaxMicTests MicTests.cpp)
+parallax_link_processor(ParallaxMicTests)
+add_test(NAME microphone COMMAND ParallaxMicTests)
+if(TARGET ParallaxMic)
+    add_test(NAME microphone_ui COMMAND ParallaxMic --self-test)
+    set_tests_properties(microphone_ui PROPERTIES TIMEOUT 20)
+endif()
+
 # Lo stress prolungato ha un timeout dedicato nel workflow Release.
 add_executable(ParallaxSoak Soak.cpp)
 parallax_link_processor(ParallaxSoak)

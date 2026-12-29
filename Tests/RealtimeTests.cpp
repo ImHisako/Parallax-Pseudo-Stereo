@@ -191,6 +191,8 @@ namespace
                             "Operazione inattesa durante il reset");
                 }
                 if (k % 15 == 0) instance.setCurrentProgram(k / 15);
+                if (k % 15 == 4)
+                    instance.parameters.getParameter("fullAutoPan")->setValueNotifyingHost(1.0f);
                 for (int n : { 0, 1, 17, 128, 257, 1024 })
                 {
                     juce::AudioBuffer<float> audio(2, n);

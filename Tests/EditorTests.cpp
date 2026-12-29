@@ -54,7 +54,13 @@ namespace
             for (int k = 0; k < p::count; ++k)
                 require(close(saved[k], snapshot[k]), p::definitions[k].id);
             const auto copy = saved;
-            for (auto invalid : { xml.replace("width=", "missing="), xml.replace("version=\"1\"", "version=\"9\""),
+            auto v1 = juce::parseXML(xml);
+            v1->setAttribute("version", 1);
+            for (auto k : { p::fullAutoPan, p::panDepth, p::panReverse })
+                v1->removeAttribute(p::definitions[k].id);
+            saved[p::fullAutoPan] = 1;
+            require(p::Bank::decode(v1->toString(), saved) && saved == copy, "Preset v1 non migrato");
+            for (auto invalid : { xml.replace("width=", "missing="), xml.replace("version=\"2\"", "version=\"9\""),
                                   xml.replace("width=\"", "width=\"nan"), xml.replace("width=\"", "width=\"999") })
                 require(! p::Bank::decode(invalid, saved) && saved == copy, "Preset non valido accettato");
         }

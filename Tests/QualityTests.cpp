@@ -28,7 +28,7 @@ namespace
         "monoSafe", "mix", "outputGain", "rateSync", "shape", "phaseOffset", "humanize",
         "oneShot", "trigger", "lowMotion", "highMotion", "monoCheck", "curve0", "curve1",
         "curve2", "curve3", "curve4", "curve5", "curve6", "curve7", "autoMode",
-        "referenceMatch", "referenceDb"
+        "referenceMatch", "referenceDb", "fullAutoPan", "panDepth", "panReverse"
     };
     static_assert(std::size(ids) == p::count);
 
@@ -87,7 +87,7 @@ namespace
         juce::MemoryBlock state;
         plugin.getStateInformation(state);
         const auto xml = juce::AudioProcessor::getXmlFromBinary(state.getData(), int(state.getSize()));
-        require(xml && xml->hasTagName("ParallaxState") && xml->getIntAttribute("version") == 3,
+        require(xml && xml->hasTagName("ParallaxState") && xml->getIntAttribute("version") == 4,
                 "Schema dello stato cambiato");
         reopened.setStateInformation(state.getData(), int(state.getSize()));
         const auto patch = reopened.bank.capture();
@@ -221,7 +221,7 @@ int main()
         hostContract();
         layoutAndTransport();
         extremes();
-        std::cout << "QA_OK parameters=30 rates=6 layouts=3 reset=ok extremes=ok denormals=ok\n";
+        std::cout << "QA_OK parameters=33 rates=6 layouts=3 reset=ok extremes=ok denormals=ok\n";
     }
     catch (const std::exception& e)
     {

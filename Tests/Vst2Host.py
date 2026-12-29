@@ -88,7 +88,7 @@ def test_parameters(handle, effect, call):
              b"Trans", b"Safe", b"Mix", b"OutGain", b"Sync", b"Shape", b"Phase",
              b"Human", b"OneShot", b"Trigger", b"LowMov", b"HighMov", b"MonoChk"]
     names.extend(f"Curve{i}".encode() for i in range(1, 9))
-    names.extend([b"Auto", b"Match", b"RefSM"])
+    names.extend([b"Auto", b"Match", b"RefSM", b"FullPan", b"PanDpth", b"Reverse"])
     assert effect.flags & 32 and effect.params == len(names)
     for i, expected in enumerate(names):
         name = c.create_string_buffer(8)
@@ -97,6 +97,9 @@ def test_parameters(handle, effect, call):
     assert not call(26, index=effect.params)
     events.clear()
     effect.set(handle, 0, 0.75)
+    effect.set(handle, 30, 1)
+    assert effect.get(handle, 30) == 1
+    effect.set(handle, 30, 0)
     effect.set(handle, 9, 1 / 3)  # -12 dB
     effect.set(handle, 10, 0.6)
     assert abs(effect.get(handle, 0) - 0.75) < 1e-5

@@ -1,5 +1,7 @@
 # Parallax 0.7 · Verifica della versione 1.0
 
+**Estensione 0.8** · Il documento descrive la baseline 0.7. La richiesta successiva di [Full Auto Pan e microfono virtuale](microfono.md) estende il contratto a 33 controlli e allo stato v4. Nessuno dei 30 indici precedenti cambia. La verifica del driver firmato e della trasmissione in Discord rimane separata dai test della 0.7.
+
 ## Funzionalità congelate
 
 La fase 12 fissa le funzionalità della 1.0. Restano consentiti correzioni, ottimizzazioni che preservano il risultato audio, prove di compatibilità e lavoro di distribuzione. La numerazione 0.7 identifica la build di sviluppo. La pubblicazione della 1.0 richiede ancora la verifica delle piattaforme e la preparazione dei pacchetti.

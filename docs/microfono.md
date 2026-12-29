@@ -1,0 +1,26 @@
+# Parallax Mic e Full Auto Pan
+
+**Disponibilità** · Il controllo Full Auto Pan è incluso in VST2, VST3, Standalone e Parallax Mic. Per vedere un nuovo ingresso in Windows serve anche il driver Parallax Stereo Mic. L'archivio di sviluppo `UNSIGNED` non ha la firma Microsoft richiesta per la distribuzione. Non installarlo sul PC d'uso quotidiano. La validazione del flusso su hardware e in chiamata è ancora da effettuare.
+
+## Voce su Discord
+
+Con il driver firmato installato su Windows x64, il percorso è Razer Seiren V2 Pro → Parallax Mic → Parallax Send → Parallax Stereo Mic → client Discord con trasmissione stereo. Non servono cavi audio virtuali di terzi, DAW o Equalizer APO. Il plugin VST da solo elabora i canali forniti dal suo host e non crea dispositivi di Windows.
+
+1. Apri `Mic/ParallaxMic.exe`. Scegli il microfono fisico, con ingresso a 48 kHz. L'app legge il primo canale. Controlla la destinazione prima di avviare. Se il driver manca o le uscite Parallax sono ambigue, il pulsante rimane disattivato. Dopo aver sistemato i dispositivi premi **Aggiorna**.
+2. Premi **Avvia microfono**. L'app resta in esecuzione anche se ridotta a icona. **Ferma microfono** o chiudi la finestra per interrompere la cattura. L'app non si avvia in ascolto e non salva l'audio.
+3. In Discord scegli **Parallax Stereo Mic** come ingresso e le tue cuffie come uscita. I nomi possono includere un prefisso localizzato. Riserva l'uscita virtuale Parallax all'app. Ogni suono inviato a quell'uscita può entrare nella chiamata.
+4. Per la verifica remota usa cuffie stereo, un ricevente che abbia entrambi i canali attivi e una chiamata di prova concordata. Se la voce rimane al centro, verifica che **Mono Check** sia spento e che il client conservi due canali anche per la voce in trasmissione. Disattiva per la prova eventuali elaborazioni che uniscono i canali. Il grafico di Parallax mostra il segnale prima di Discord.
+
+## Movimento della voce
+
+All'apertura Parallax Mic attiva **Full Auto Pan**, con **Pan Depth** e **Mix** al 100%, **Shape** su Sine, **Rate** a 0,25 Hz, **One Shot** spento e **Output Gain** a −6,1 dB. Nei plugin e in Standalone va attivato manualmente. Le modifiche dei parametri si possono salvare con il comando di salvataggio dei preset. I programmi di fabbrica e i vecchi preset ripristinano il normale pseudo-stereo.
+
+| Tempo | 0 s | 1 s | 2 s | 3 s | 4 s |
+| --- | --- | --- | --- | --- | --- |
+| Posizione | Destra | Centro | Sinistra | Centro | Destra |
+
+- **Rate** regola i cicli al secondo. A 0,5 Hz si va da un estremo all'altro in un secondo. **Reverse** scambia destra e sinistra. **Pan Depth** a zero centra la voce. **Mix** conserva una parte del segnale originale se ridotto.
+- Sine e Triangle raggiungono entrambi gli estremi. Square passa rapidamente fra i due. Random e Draw seguono i propri valori. Humanize, Rate Sync e One Shot usano lo stesso orologio del plugin.
+- Full Auto Pan lavora su tutta la voce, bassi compresi. Con un ingresso stereo usa la media dei canali per la parte elaborata. A Mix pieno applica i guadagni `1 − p` e `1 + p` alla voce, con `p` compreso fra −1 e 1. Mantiene costante la media mono prima del limitatore. Ai lati un canale può raggiungere il doppio dell'ampiezza iniziale, da cui il margine di 6,1 dB. Mono Check centra l'ascolto e anche il segnale inviato.
+- La latenza dichiarata del processore è di zero campioni. Al percorso della chiamata si aggiungono i buffer WASAPI, la coda del driver (soglia di partenza di 384 frame, 8 ms a 48 kHz), l'elaborazione del client e la rete. Il tempo effettivo va misurato su hardware.
+- Il driver espone due canali PCM a 16 bit e 48 kHz. Il collegamento è silenzioso senza dati. Dopo uno stop i campioni residui vengono scartati. L'app usa WASAPI condiviso e non modifica i dispositivi predefiniti.
