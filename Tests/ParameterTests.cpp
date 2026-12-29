@@ -149,7 +149,7 @@ namespace
         require(near(advance(480).width, 1.75f), "Salto al cambio di bersaglio durante la rampa");
     }
 
-    void audioRamp(double sampleRate)
+    void audioRamp(double sampleRate, bool opposite)
     {
         ParallaxProcessor plugin;
         plugin.setRateAndBufferSizeDetails(sampleRate, 512);
@@ -164,17 +164,22 @@ namespace
             for (int i = 0; i < size; ++i)
             {
                 buffer.setSample(0, i, 0.5f);
-                buffer.setSample(1, i, -0.5f);
+                buffer.setSample(1, i, opposite ? -0.5f : 0.5f);
             }
             plugin.processBlock(buffer, midi);
             for (int i = 0; i < size; ++i)
             {
                 const auto t = float(std::min(1.0, ++processed / (0.020 * sampleRate)));
                 const auto expected = 0.5f * (1.0f + t * (std::pow(10.0f, -0.6f) - 1.0f));
-                const auto mid = (buffer.getSample(0, i) + buffer.getSample(1, i)) * 0.5f;
-                require(near(mid, expected), "Rampa di guadagno alterata durante il cambio di Mix");
-                if (t == 1.0f)
-                    require(buffer.getSample(0, i) == buffer.getSample(1, i), "Coda con Mix a zero");
+                const auto l = buffer.getSample(0, i), r = buffer.getSample(1, i);
+                if (opposite)
+                    require(near(l, expected) && near(r, -expected), "Segnale in opposizione alterato");
+                else
+                {
+                    require(near(0.5f * (l + r), expected), "Rampa di guadagno alterata durante il cambio di Mix");
+                    if (t == 1.0f)
+                        require(l == r, "Coda con Mix a zero");
+                }
             }
         }
         plugin.releaseResources();
@@ -190,7 +195,10 @@ int main()
         stateRoundTrip();
         smoothingAndTempo();
         for (double rate : { 44100.0, 48000.0, 96000.0 })
-            audioRamp(rate);
+        {
+            audioRamp(rate, false);
+            audioRamp(rate, true);
+        }
     }
     catch (const std::exception& e)
     {

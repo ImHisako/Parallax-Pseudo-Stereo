@@ -1,8 +1,8 @@
-# Parallax 0.2 · Parametri e stato
+# Parallax 0.3 · Parametri e stato
 
-Questa build espone dieci controlli e un selettore di sincronizzazione. Si possono regolare, automatizzare e salvare anche a editor chiuso. **Output Gain è già udibile** sul percorso diretto. Per provare l'automazione, impostare un passaggio da 0 a −12 dB su un segnale costante. Entrambi i canali devono attenuarsi insieme. A 0 dB rimangono inalterati. Il limiter arriverà in una fase successiva, quindi mantenere margine prima di provare guadagni positivi.
+Questa build espone dieci controlli e un selettore di sincronizzazione. Si possono regolare, automatizzare e salvare anche a editor chiuso. **Width, Character, Bass Mono, Mix e Output Gain** agiscono sul [prototipo pseudo-stereo](prototipo.md). Per provare il guadagno, impostare Mix a zero e automatizzare Output Gain da 0 a −12 dB. Entrambi i canali devono attenuarsi insieme.
 
-La generazione dello pseudo-stereo inizierà nella fase 5. Per ora Width, Motion, Rate, Depth, Character, le protezioni e Mix preparano i valori del motore. Con Mix a zero il guadagno finale continua ad agire.
+Motion, Rate, Rate Sync, Depth, Transient Preserve e Mono Safe conservano i valori per le fasi successive. La cancellazione del Side aggiunto nella somma mono e la protezione dei picchi campionati sono già attive e indipendenti dal selettore Mono Safe.
 
 ## Identificatori e valori iniziali
 
@@ -22,7 +22,7 @@ L'indice serve agli host VST2. Gli ID di [Parameters.h](../Source/Parameters.h) 
 | 9 | Output Gain | `outputGain` | −24…+12 dB | 0 dB |
 | 10 | Rate Sync | `rateSync` | Free, 1/1, 1/2, 1/4, 1/8, 1/16 | Free |
 
-Le percentuali e il guadagno avanzano a passi di 0,1. Rate usa 0,01 Hz, Bass Mono 1 Hz. L'apertura iniziale del 100% è riferita al futuro segnale laterale. Il movimento parte spento.
+Le percentuali e il guadagno avanzano a passi di 0,1. Rate usa 0,01 Hz, Bass Mono 1 Hz. Width regola solo il segnale laterale aggiunto. Il movimento parte spento.
 
 ## Tempo e transizioni
 

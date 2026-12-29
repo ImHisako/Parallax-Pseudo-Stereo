@@ -79,7 +79,8 @@ jobs:
             test_command=(xvfb-run -a "${test_command[@]}")
           fi
           if ! "${test_command[@]}" 2>&1 | tee build/tests.log; then
-            tail -25 build/tests.log | while IFS= read -r line; do echo "::error::$line"; done
+            grep -vE 'Passed|Start [0-9]|Test project|Internal ctest|^$' build/tests.log |
+              tail -20 | while IFS= read -r line; do echo "::error::$line"; done
             exit 1
           fi
 
