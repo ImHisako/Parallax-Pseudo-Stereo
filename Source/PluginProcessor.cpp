@@ -18,6 +18,8 @@ bool ParallaxProcessor::isBusesLayoutSupported(const BusesLayout& layout) const
 
 void ParallaxProcessor::prepareToPlay(double sampleRate, int)
 {
+    activated.store(true);
+    applyOpeningProgram();
     smoothing.prepare(sampleRate);
     stereo.prepare(sampleRate);
     feed->sampleRate.store(float(sampleRate), std::memory_order_release);
@@ -69,18 +71,51 @@ void ParallaxProcessor::render(juce::AudioBuffer<float>& buffer, bool bypassed)
     meter.store(reading.valid ? reading.value : -2.0f, std::memory_order_relaxed);
 }
 
+int ParallaxProcessor::getCurrentProgram()
+{
+    const int pending = openingProgram.load();
+    return pending >= 0 ? pending : std::max(0, bank.current());
+}
+
+void ParallaxProcessor::setCurrentProgram(int index)
+{
+    if (! juce::isPositiveAndBelow(index, getNumPrograms()))
+        return;
+    // Ardour può inviare il programma di fabbrica prima dello stato della
+    // sessione. Notificarne subito i valori accoderebbe modifiche obsolete
+    // nell'host, che le riapplicherebbe al primo blocco dopo il ripristino.
+    if (wrapperType == wrapperType_VST3 && ! activated.load())
+    {
+        openingProgram.store(index);
+        if (! activated.load()) return;
+        applyOpeningProgram();
+        return;
+    }
+    bank.apply(bank.factory(index), false);
+}
+
+void ParallaxProcessor::applyOpeningProgram()
+{
+    if (const int pending = openingProgram.exchange(-1); pending >= 0)
+        bank.apply(bank.factory(pending), false);
+}
+
 void ParallaxProcessor::getStateInformation(juce::MemoryBlock& data)
 {
+    applyOpeningProgram();
     parallax::saveState(parameters, data);
 }
 
 void ParallaxProcessor::setStateInformation(const void* data, int bytes)
 {
-    parallax::restoreState(parameters, data, bytes);
+    if (parallax::restoreState(parameters, data, bytes))
+        openingProgram.store(-1);
 }
 
 juce::AudioProcessorEditor* ParallaxProcessor::createEditor()
 {
+    activated.store(true);
+    applyOpeningProgram();
     return new ParallaxEditor(*this);
 }
 

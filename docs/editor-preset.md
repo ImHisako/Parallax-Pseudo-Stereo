@@ -19,6 +19,8 @@ L'editor vettoriale usa un rapporto fisso di 13:9, da 832 × 576 a 1664 × 1152 
 
 ## Scegliere il preset
 
+Alla prima apertura VST3 l'host può inviare il nome del programma di fabbrica prima dei parametri salvati nella sessione. Il processore conserva in sospeso quella selezione fino all'attivazione, all'apertura dell'editor o a una richiesta di salvataggio. Se nel frattempo arriva uno stato valido, i suoi valori hanno precedenza. Durante l'uso i cambi di programma sono immediati e i controlli mantengono le rispettive rampe.
+
 | Preset | Width | Bass Mono | Cosa ascoltare |
 | --- | ---: | ---: | --- |
 | Vocal Close | 60% | 165 Hz | Voce vicina, profilo Soft e movimento spento. |

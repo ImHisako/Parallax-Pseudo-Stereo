@@ -27,12 +27,8 @@ public:
     juce::AudioProcessorEditor* createEditor() override;
 
     int getNumPrograms() override { return parallax::Bank::programs; }
-    int getCurrentProgram() override { return std::max(0, bank.current()); }
-    void setCurrentProgram(int i) override
-    {
-        if (juce::isPositiveAndBelow(i, getNumPrograms()))
-            bank.apply(bank.factory(i), false);
-    }
+    int getCurrentProgram() override;
+    void setCurrentProgram(int) override;
     const juce::String getProgramName(int i) override
     {
         return juce::isPositiveAndBelow(i, getNumPrograms()) ? bank.name(i) : juce::String();
@@ -55,6 +51,9 @@ public:
     }
 
 private:
+    void applyOpeningProgram();
+    std::atomic<int> openingProgram { -1 };
+    std::atomic<bool> activated { false };
     void render(juce::AudioBuffer<float>&, bool bypassed);
     parallax::PseudoStereo stereo;
     std::unique_ptr<parallax::MeterFeed> feed = std::make_unique<parallax::MeterFeed>();

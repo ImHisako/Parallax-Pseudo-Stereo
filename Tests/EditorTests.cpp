@@ -103,6 +103,38 @@ namespace
         require(! std::isfinite(instance.inputRatio()), "Riferimento accettato su doppio mono");
     }
 
+    void hostRestoreOrder()
+    {
+        ParallaxProcessor original;
+        original.setCurrentProgram(4);
+        auto modified = original.bank.capture();
+        modified[p::width] = 150;
+        modified[p::curve0] = -50;
+        original.bank.apply(modified, false);
+        juce::MemoryBlock state;
+        original.getStateInformation(state);
+
+        using Processor = juce::AudioProcessor;
+        for (const bool session : { false, true })
+        {
+            Processor::setTypeOfNextNewPlugin(Processor::wrapperType_VST3);
+            ParallaxProcessor reopened;
+            Processor::setTypeOfNextNewPlugin(Processor::wrapperType_Undefined);
+            reopened.setCurrentProgram(4);
+            require(reopened.getCurrentProgram() == 4 && close(reopened.bank.capture()[p::width], 100),
+                    "Valori di fabbrica inviati prima dello stato VST3");
+            if (session)
+                reopened.setStateInformation(state.getData(), int(state.getSize()));
+            reopened.prepareToPlay(48000, 128);
+            auto result = reopened.bank.capture();
+            require(close(result[p::width], session ? 150.0f : 145.0f)
+                    && close(result[p::motion], 48) && close(result[p::curve0], session ? -50.0f : 0.0f),
+                    "Conflitto fra programma e stato della sessione");
+            reopened.setCurrentProgram(2);
+            require(close(reopened.bank.capture()[p::width], 134), "Cambio programma VST3 in uso");
+        }
+    }
+
     void assist()
     {
         p::WidthAssistant assistant;
@@ -267,6 +299,7 @@ int main(int argc, char** argv)
         contrast();
         fifo();
         assist();
+        hostRestoreOrder();
         bankAndAudio();
         userInterface(juce::File(argv[1]));
     }
