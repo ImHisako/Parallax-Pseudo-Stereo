@@ -6,7 +6,20 @@
 
 In laboratorio estrai tutto l'archivio del driver. Avvia `ParallaxMicDev.exe`, leggi la conferma e attendi l'avvio del dispositivo. Se Windows lo rifiuta, la sessione si ferma. Lascia aperta la finestra durante l'uso. Al termine ferma il microfono, chiudi le app audio e premi **OK** nella finestra della sessione. Controlla il messaggio di rimozione. In caso di interruzione possono rimanere residui nel Driver Store da rimuovere con `ParallaxRemoveMic.exe`. Il programma non cambia le protezioni di Windows. Le istruzioni complete sono nel README allegato al driver.
 
-## Voce su Discord
+## Bridge per Equalizer APO
+
+Usa Bridge se vuoi regolare gli effetti dalla DLL VST2 in Equalizer APO. Il percorso previsto è **microfono fisico → Parallax Mic in Bridge → Parallax Send con Equalizer APO e Parallax.dll → Parallax Stereo Mic → Discord**. Il driver virtuale deve essere attivo. L'app parte sempre con microfono spento ed effetti locali selezionati.
+
+1. In Parallax Mic scegli il microfono fisico a 48 kHz. A microfono fermo seleziona **Bridge per Equalizer APO**. I controlli locali scompaiono e le loro impostazioni restano disponibili se torni a **Effetti in Parallax Mic** nella stessa sessione.
+2. Nel selettore dispositivi di Equalizer APO verifica che l'APO sia attivo sull'uscita di riproduzione **Parallax Send**. Usa il nome dell'uscita mostrato da Parallax Mic, che Windows può localizzare. Nell'editor limita il filtro a quella singola uscita con [Device](https://sourceforge.net/p/equalizerapo/wiki/Configuration%20reference/). Evita di applicare la stessa DLL anche al microfono fisico o all'ingresso virtuale.
+3. Aggiungi un solo filtro VST con `VST2/Parallax.dll` x64. Per il movimento completo della voce, nel plugin imposta **Output Gain −6,1 dB**, **Full Auto Pan** attivo, **Mix** e **Pan Depth** al 100%, **Shape** su Sine, **Rate** libero a 0,25 Hz e **Mono Check** spento. Applica le modifiche in Equalizer APO. Per usare i normali controlli di ampiezza e movimento disattiva Full Auto Pan.
+4. Premi **Avvia microfono** e lascia Parallax Mic aperto, anche ridotto a icona. In Discord scegli **Parallax Stereo Mic** come ingresso e le cuffie come uscita. I due indicatori di Bridge misurano il segnale prima degli effetti e devono muoversi insieme. Per cambiare modalità premi **Ferma microfono**.
+
+Il primo canale fisico viene copiato a 0 dB su L e R, senza passare dal processore locale. I campioni oltre il fondo scala vengono limitati a ±1, quelli non finiti o denormalizzati vengono azzerati. Bridge non aggiunge buffer o ritardo. Il guadagno del preset voce, il pan e il limitatore del plugin locale sono esclusi. Le impostazioni del VST2 rimangono indipendenti.
+
+**Verifica in ascolto** · Concorda una prova in cuffia. Con il filtro VST escluso la voce deve restare al centro. Con il filtro attivo deve passare da destra a sinistra e tornare a destra in quattro secondi. Se non cambia, controlla il dispositivo selezionato e la configurazione dell'APO. In Bridge l'app trasmette anche quando il filtro manca o è in bypass. L'app non può confermare che l'APO sia attivo. Dopo aver ricreato il dispositivo temporaneo ricontrolla l'associazione.
+
+## Voce su Discord con effetti locali
 
 Con il dispositivo Parallax attivo su Windows x64, il percorso è Razer Seiren V2 Pro → Parallax Mic → Parallax Send → Parallax Stereo Mic → client Discord con trasmissione stereo. Non servono cavi audio virtuali di terzi, DAW o Equalizer APO. Il plugin VST da solo elabora i canali forniti dal suo host e non crea dispositivi di Windows.
 

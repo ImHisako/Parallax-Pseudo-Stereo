@@ -1,4 +1,4 @@
-#include "Source/PluginProcessor.h"
+#include "Source/MicStream.h"
 #include <cmath>
 #include <cstdlib>
 #include <iostream>
@@ -148,6 +148,24 @@ namespace
         }
     }
 
+    void checkBridge()
+    {
+        parallax::MicStream mic;
+        require(mic.prepare(128, parallax::MicStream::Mode::bridge), "Preparazione Bridge");
+        float input[1024] { 0.75f }, left[1024] {}, right[1024] {};
+        float* output[] = { left, right };
+        for (int frames : { 1, 31, 128, 480, 1024 })
+        {
+            audit::active = true;
+            mic.render(input, output, frames);
+            audit::active = false;
+            require(! audit::allocations && ! audit::releases && ! audit::locks,
+                    "Operazione inattesa in Bridge");
+            require(left[0] == input[0] && right[0] == input[0] && mic.takeBridgePeak() == input[0],
+                    "Impulso o livello Bridge errato");
+        }
+    }
+
     void check(int inputs, int rate)
     {
         PlayHead tempo;
@@ -220,6 +238,7 @@ int main()
     {
         juce::ScopedJuceInitialiser_GUI gui;
         validateHooks();
+        checkBridge();
         for (int rate : { 44100, 48000, 96000 })
             for (int channels : { 1, 2 })
                 check(channels, rate);

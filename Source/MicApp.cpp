@@ -65,6 +65,12 @@ namespace
             input.setColour(juce::ComboBox::backgroundColourId, u::field);
             input.setColour(juce::ComboBox::textColourId, u::text);
             input.onChange = [this] { update(); };
+            mode.setTitle("Elaborazione del microfono");
+            mode.addItem("Effetti in Parallax Mic", 1);
+            mode.addItem("Bridge per Equalizer APO", 2);
+            mode.setSelectedId(1, juce::dontSendNotification);
+            mode.setColour(juce::ComboBox::backgroundColourId, u::field);
+            mode.onChange = [this] { update(); };
             refresh.onClick = [this] { scan(); };
             toggle.onClick = [this] { if (device) stop(); else start(); };
             uninstall.setTitle("Disinstalla il driver Parallax Stereo Mic");
@@ -80,6 +86,7 @@ namespace
             };
             status.setColour(juce::Label::textColourId, u::soft);
             addAndMakeVisible(input);
+            addAndMakeVisible(mode);
             addAndMakeVisible(refresh);
             addAndMakeVisible(toggle);
             addAndMakeVisible(uninstall);
@@ -98,13 +105,14 @@ namespace
             g.fillAll(u::ink);
             g.setColour(u::card);
             g.fillRect(0, 0, getWidth(), 84);
-            u::label(g, "MIC IN", 20, 17, 72, u::mint);
+            if (bridge()) paintBridge(g);
         }
 
         void resized() override
         {
             const int w = getWidth();
-            input.setBounds(94, 11, w - 386, 34);
+            input.setBounds(18, 11, w - 518, 34);
+            mode.setBounds(w - 490, 11, 199, 34);
             refresh.setBounds(w - 281, 11, 100, 34);
             toggle.setBounds(w - 170, 11, 152, 34);
             status.setBounds(15, 48, w - 200, 32);
@@ -112,9 +120,59 @@ namespace
             editor->setBounds(0, 84, w, getHeight() - 84);
         }
 
-        bool idle() const { return ! device && ! stream.active() && ! toggle.isEnabled(); }
+        bool checkModes()
+        {
+            const auto idle = [this] { return ! device && ! stream.active() && ! toggle.isEnabled() && mode.isEnabled(); };
+            if (! idle() || bridge() || ! editor->isVisible()) return false;
+            const auto patch = stream.processor.bank.capture();
+            mode.setSelectedId(2, juce::sendNotificationSync);
+            if (! idle() || ! bridge() || editor->isVisible()) return false;
+            setSize(700, 568);
+            if (! createComponentSnapshot(getLocalBounds()).isValid()) return false;
+            mode.setSelectedId(1, juce::sendNotificationSync);
+            return idle() && ! bridge() && editor->isVisible() && patch == stream.processor.bank.capture();
+        }
 
     private:
+        bool bridge() const { return mode.getSelectedId() == 2; }
+
+        void paintBridge(juce::Graphics& g) const
+        {
+            const int w = std::min(760, getWidth() - 48);
+            const int h = 394;
+            g.addTransform(juce::AffineTransform::translation(float((getWidth() - w) / 2),
+                                                             float(84 + (getHeight() - 84 - h) / 2)));
+            u::label(g, "PARALLAX MIC    /    BRIDGE", 0, 0, w - 230, u::mint, 15);
+            u::label(g, device ? "INVIO ATTIVO" : "MICROFONO SPENTO", w - 220, 0, 220,
+                     device ? u::copper : u::soft, 14, juce::Justification::centredRight);
+
+            u::panel(g, 0, 40, w, 148);
+            u::label(g, "Segnale prima di Equalizer APO", 22, 56, w - 210, u::text, 18);
+            const auto level = juce::Decibels::gainToDecibels(peak, -60.0f);
+            const auto readout = level > -60 ? juce::String(level, 1) + " dBFS" : juce::String(" < -60 dBFS");
+            u::label(g, readout, w - 180, 56, 156, peak >= 1 ? u::copper : u::mint, 16,
+                     juce::Justification::centredRight);
+            for (int channel = 0; channel < 2; ++channel)
+            {
+                const int y = 93 + 24 * channel;
+                u::label(g, channel == 0 ? "L" : "R", 24, y - 6, 20, u::soft);
+                g.setColour(u::field);
+                g.fillRect(50, y, w - 74, 10);
+                g.setColour(peak >= 1 ? u::copper : u::mint);
+                g.fillRect(50, y, juce::roundToInt((w - 74) * (level + 60) / 60), 10);
+            }
+            u::label(g, "48 kHz    /    Mono su L e R    /    0 dB    /    Effetti locali esclusi",
+                     22, 147, w - 44, u::soft, 15);
+
+            u::panel(g, 0, 204, w, 148);
+            u::label(g, "Controlla gli effetti dal plugin VST2", 22, 220, w - 44, u::text, 18);
+            u::label(g, "1    In Equalizer APO scegli solo l'uscita Parallax Send.", 22, 256, w - 44, u::soft, 16);
+            u::label(g, "2    Carica Parallax.dll una sola volta e regola gli effetti nel plugin.", 22, 284, w - 44, u::soft, 16);
+            u::label(g, "3    In Discord scegli Parallax Stereo Mic come ingresso.", 22, 312, w - 44, u::soft, 16);
+            u::label(g, "Senza elaborazione esterna la voce resta al centro. Ferma il microfono per cambiare modo.",
+                     0, 372, w, u::soft, 14);
+        }
+
         void scan()
         {
             const auto prior = input.getText();
@@ -142,6 +200,10 @@ namespace
         {
             const bool running = device != nullptr;
             input.setEnabled(! running);
+            mode.setEnabled(! running);
+            mode.setColour(juce::ComboBox::textColourId, bridge() ? u::mint : u::text);
+            editor->setVisible(! bridge());
+            repaint();
             refresh.setEnabled(! running);
             uninstall.setEnabled(! running);
             toggle.setEnabled(running || (input.getSelectedId() > 0 && output.isNotEmpty()));
@@ -173,16 +235,18 @@ namespace
             const auto error = device->open(juce::BigInteger(1), juce::BigInteger(3),
                                             MicStream::sampleRate, device->getDefaultBufferSize());
             if (error.isNotEmpty()) return stop("Verifica i 48 kHz e i permessi del microfono. " + error);
-            if (! stream.prepare(device->getCurrentBufferSizeSamples())) return stop("Formato non compatibile.");
+            const auto selected = bridge() ? MicStream::Mode::bridge : MicStream::Mode::local;
+            if (! stream.prepare(device->getCurrentBufferSizeSamples(), selected)) return stop("Formato non compatibile.");
             device->start(&stream);
             if (! stream.active()) return stop("Richiesti un ingresso mono e una destinazione stereo a 48 kHz.");
             update();
-            startTimerHz(4);
+            startTimerHz(bridge() ? 24 : 4);
         }
 
         void stop(const juce::String& reason = {})
         {
             stopTimer();
+            peak = 0;
             if (device)
             {
                 device->stop();
@@ -196,12 +260,18 @@ namespace
         void timerCallback() override
         {
             if (! stream.active() || ! device || ! device->isPlaying())
-                stop("Flusso interrotto. Verifica i dispositivi e premi Aggiorna.");
+                return stop("Flusso interrotto. Verifica i dispositivi e premi Aggiorna.");
+            if (bridge())
+            {
+                peak = std::max(stream.takeBridgePeak(), peak * 0.88f);
+                repaint(0, 84, getWidth(), getHeight() - 84);
+            }
         }
 
         MicStream stream;
         std::unique_ptr<juce::AudioProcessorEditor> editor { stream.processor.createEditor() };
-        juce::ComboBox input;
+        juce::ComboBox input, mode;
+        float peak = 0;
         juce::Label status;
         juce::TextButton refresh { "Aggiorna" }, toggle, uninstall { "Disinstalla driver" };
         juce::String output;
@@ -236,7 +306,7 @@ namespace
             if (args.trim() == "--self-test")
             {
                 MicPanel panel(true);
-                setApplicationReturnValue(panel.idle() ? 0 : 1);
+                setApplicationReturnValue(panel.checkModes() ? 0 : 1);
                 quit();
                 return;
             }

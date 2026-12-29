@@ -4,7 +4,9 @@ import ctypes as c
 from ctypes import wintypes as win
 from pathlib import Path
 import math
+import subprocess
 import sys
+import tempfile
 
 
 Int, Word, Ptr, Float = c.c_int32, c.c_ssize_t, c.c_void_p, c.c_float
@@ -209,7 +211,48 @@ def test_reconfigure(handle, effect, call):
                 assert call(12, value=0)
 
 
-def check_instance(library, previous=None):
+def test_bridge(handle, effect, call, mic):
+    """Usa i due canali prodotti dal Bridge e carica la DLL Windows della build."""
+    with tempfile.TemporaryDirectory() as work:
+        subprocess.run([mic, "--bridge-fixture"], cwd=work, check=True, timeout=30)
+        data = (Path(work) / "bridge.f32").read_bytes()
+    block = Float * 480
+    assert len(data) == 2 * c.sizeof(block)
+    left = block.from_buffer_copy(data)
+    right = block.from_buffer_copy(data, c.sizeof(block))
+    assert left[:] == right[:] == [0.25] * 480
+    inputs = Channels(left, right)
+    l, r = block(), block()
+    outputs = Channels(l, r)
+    # Full Auto Pan al 100%, 1 Hz, guadagno unitario. Nessun tempo dall'host.
+    for index, value in ((30, 1), (31, 1), (8, 1), (2, 0.5), (9, 2 / 3)):
+        effect.set(handle, index, value)
+    assert call(10, option=48000) and call(11, value=128) and call(12, value=1)
+    try:
+        for k in range(101):
+            effect.replace(handle, inputs, outputs, 480)
+            assert all(abs(a + b - 0.5) < 1e-6 for a, b in zip(l, r)), "Livello mono alterato"
+            if k in (0, 100):
+                assert l[0] == 0 and abs(r[0] - 0.5) < 1e-6, "Destra"
+            if k == 50:
+                assert r[0] == 0 and abs(l[0] - 0.5) < 1e-6, "Sinistra"
+        effect.set(handle, 31, 0)  # Pan Depth a zero durante il flusso
+        for _ in range(3):
+            effect.replace(handle, inputs, outputs, 480)
+        assert all(abs(x - 0.25) < 1e-6 for x in (*l, *r)), "Controllo dal VST2"
+        effect.set(handle, 31, 1)
+        for _ in range(3):
+            effect.replace(handle, inputs, outputs, 480)
+        assert r[-1] > 0.45 and l[-1] < 0.05, "Pan non ripristinato"
+        assert call(44, value=1)
+        for _ in range(2):
+            effect.replace(handle, inputs, outputs, 480)
+        assert l[:] == left[:] and r[:] == right[:], "Bypass del VST2"
+    finally:
+        call(12, value=0)
+
+
+def check_instance(library, previous=None, mic=None):
     handle = library.VSTPluginMain(host)
     assert handle
     effect = handle.contents
@@ -222,6 +265,8 @@ def check_instance(library, previous=None):
 
     assert call(0)
     try:
+        if mic is not None:
+            return test_bridge(handle, effect, call, mic)
         name = c.create_string_buffer(32)
         assert call(45, data=name) and name.value == b"Parallax"
         assert call(58) == 2400
@@ -257,6 +302,9 @@ if __name__ == "__main__":
     dll = c.CDLL(str(Path(sys.argv[1]).resolve(strict=True)))
     dll.VSTPluginMain.argtypes = [Callback]
     dll.VSTPluginMain.restype = c.POINTER(Effect)
-    state = check_instance(dll)
-    check_instance(dll, state)
+    if len(sys.argv) == 3:
+        check_instance(dll, mic=sys.argv[2])
+    else:
+        state = check_instance(dll)
+        check_instance(dll, state)
     print("Parallax VST2 x64 OK")

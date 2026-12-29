@@ -134,6 +134,17 @@ jobs:
           grep -E 'tests passed' build/tests.log | while IFS= read -r line; do
             echo "::notice title=CTest::$line"
           done
+          bridge_tests=(microphone_bridge realtime)
+          if [[ "$RUNNER_OS" == Windows ]]; then
+            bridge_tests+=(microphone_ui bridge_vst2)
+          fi
+          for test in "${bridge_tests[@]}"; do
+            if ! grep -Eq ": $test [ .]+Passed" build/tests.log; then
+              echo "::error::Manca la verifica di $test"
+              exit 1
+            fi
+            echo "::notice title=Parallax Mic::$test superato"
+          done
 
       - name: VST3 Windows in Pedalboard con cambio parametri e ripristino
         if: runner.os == 'Windows' && matrix.config == 'Release'

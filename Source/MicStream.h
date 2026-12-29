@@ -1,6 +1,9 @@
 #pragma once
 #include "PluginProcessor.h"
 #include <juce_audio_devices/juce_audio_devices.h>
+#include <algorithm>
+#include <atomic>
+#include <cmath>
 
 namespace parallax
 {
@@ -8,6 +11,7 @@ namespace parallax
     {
     public:
         static constexpr int sampleRate = 48000;
+        enum class Mode { local, bridge };
 
         MicStream()
         {
@@ -36,11 +40,17 @@ namespace parallax
             return found;
         }
 
-        bool prepare(int frames)
+        // La modalità appartiene alla sessione WASAPI. Si sceglie prima di
+        // avviare il callback e resta indipendente dai parametri del plugin.
+        bool prepare(int frames, Mode selected = Mode::local)
         {
+            if (frames <= 0 || active()) return false;
+            mode = selected;
+            bridgePeak.store(0, std::memory_order_relaxed);
+            if (mode == Mode::bridge) return true;
             auto layout = processor.getBusesLayout();
             layout.inputBuses.set(0, juce::AudioChannelSet::mono());
-            if (! processor.setBusesLayout(layout) || frames <= 0) return false;
+            if (! processor.setBusesLayout(layout)) return false;
             processor.setRateAndBufferSizeDetails(sampleRate, frames);
             processor.prepareToPlay(sampleRate, frames);
             return true;
@@ -56,6 +66,7 @@ namespace parallax
         void audioDeviceStopped() override { ready.store(false); }
         void audioDeviceError(const juce::String&) override { ready.store(false); }
         bool active() const noexcept { return ready.load(); }
+        float takeBridgePeak() noexcept { return bridgePeak.exchange(0, std::memory_order_relaxed); }
 
         void audioDeviceIOCallbackWithContext(const float* const* inputs, int inCount,
                                               float* const* outputs, int outCount, int frames,
@@ -74,6 +85,25 @@ namespace parallax
 
         void render(const float* input, float* const* output, int frames)
         {
+            if (mode == Mode::bridge)
+            {
+                // Parallax Send riceve il mono su entrambi i canali. Non usare
+                // il bypass con rampa del plugin né il guadagno del preset voce.
+                float peak = 0;
+                for (int i = 0; i < frames; ++i)
+                {
+                    const float x = input[i];
+                    const float sample = std::isnormal(x) ? std::clamp(x, -1.0f, 1.0f) : 0.0f;
+                    output[0][i] = sample;
+                    output[1][i] = sample;
+                    peak = std::max(peak, std::abs(sample));
+                }
+                // Un solo produttore. La GUI può solo azzerare il picco.
+                auto previous = bridgePeak.load(std::memory_order_relaxed);
+                if (peak > previous && ! bridgePeak.compare_exchange_strong(previous, peak, std::memory_order_relaxed))
+                    bridgePeak.store(peak, std::memory_order_relaxed);
+                return;
+            }
             // Vista sui due buffer di WASAPI. Il processore legge il solo bus mono.
             juce::AudioBuffer<float> block(output, 2, frames);
             block.copyFrom(0, 0, input, frames);
@@ -83,6 +113,9 @@ namespace parallax
         ParallaxProcessor processor;
 
     private:
+        static_assert(std::atomic<float>::is_always_lock_free);
+        std::atomic<float> bridgePeak { 0 };
+        Mode mode = Mode::local;
         juce::MidiBuffer midi;
         std::atomic<bool> ready { false };
     };

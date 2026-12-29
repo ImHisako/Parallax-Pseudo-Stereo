@@ -1,7 +1,10 @@
 #include "Source/MicStream.h"
 #include "Driver/StereoPipe.h"
+#include <fstream>
 #include <iostream>
+#include <limits>
 #include <stdexcept>
+#include <string_view>
 
 namespace
 {
@@ -58,6 +61,72 @@ namespace
             if (k == 200) require(captured[1] == 0 && captured[0] > 23000, "Sinistra");
             if (k == 100 || k == 300) require(std::abs(captured[0] - captured[1]) <= 1, "Centro");
         }
+    }
+
+    void bridge(bool exportBlock)
+    {
+        using Mic = p::MicStream;
+        Mic mic;
+        const auto initial = mic.processor.bank.capture();
+        require(! mic.prepare(0, Mic::Mode::bridge) && mic.prepare(128), "Preparazione iniziale");
+        std::array<float, 1025> source {}, left {}, right {};
+        float* output[] = { left.data(), right.data() };
+        source.fill(0.25f);
+        mic.render(source.data(), output, 128);
+        const auto originalL = left, originalR = right;
+        require(originalL[0] == 0 && originalR[0] > 0.24f, "Pan locale assente");
+        require(mic.prepare(128, Mic::Mode::bridge) && ! mic.active(), "Selezione Bridge");
+        mic.processor.meters().start();
+        for (int frames : { 0, 1, 31, 127, 128, 480, 1024 })
+        {
+            left.fill(9);
+            right.fill(9);
+            for (int i = 0; i < frames; ++i)
+                source[i] = i == 0 ? 1.0f : i == 1 ? -1.0f : float(i % 17 - 8) / 8;
+            mic.render(source.data(), output, frames);
+            require(std::equal(source.begin(), source.begin() + frames, left.begin()) && left == right,
+                    "Bridge ha modificato, ritardato o separato i canali");
+            require(left[frames] == 9, "Scrittura oltre il blocco");
+            require(mic.takeBridgePeak() == (frames ? 1.0f : 0.0f) && mic.takeBridgePeak() == 0,
+                    "Picco Bridge errato");
+        }
+        source = { std::numeric_limits<float>::quiet_NaN(), std::numeric_limits<float>::infinity(),
+                   std::numeric_limits<float>::denorm_min(), -2.0f, 2.0f };
+        mic.render(source.data(), output, 1024);
+        require(left == right && left[3] == -1 && left[4] == 1, "Limite del segnale");
+        for (int i = 0; i < 1024; ++i)
+            if (i != 3 && i != 4) require(left[i] == 0, "Campione anomalo o coda DSP in Bridge");
+        require(mic.processor.meters().drain([](auto) {}) == 0, "DSP locale eseguito in Bridge");
+        mic.processor.meters().stop();
+        require(mic.processor.bank.capture() == initial, "Bridge ha modificato il preset");
+        source.fill(0.25f);
+        left.fill(0);
+        right.fill(0);
+        require(mic.prepare(128), "Ritorno alla modalita locale");
+        mic.render(source.data(), output, 128);
+        require(left == originalL && right == originalR, "Ripristino del pan locale");
+
+        auto patch = initial;
+        patch[p::outputGain] = -24;
+        patch[p::panReverse] = 1;
+        mic.processor.bank.apply(patch, false);
+        require(mic.prepare(480, Mic::Mode::bridge), "Riavvio Bridge");
+        mic.render(source.data(), output, 480);
+        require(left == right && std::equal(left.begin(), left.begin() + 480, source.begin()),
+                "Controlli locali attivi in Bridge");
+        if (exportBlock)
+        {
+            // Il test host legge questo blocco nella propria cartella temporanea.
+            std::ofstream file("bridge.f32", std::ios::binary);
+            for (auto channel : output)
+                file.write(reinterpret_cast<const char*>(channel), 480 * sizeof(float));
+            file.close();
+            require(file.good(), "Esportazione blocco per VST2");
+        }
+        const float* input[] = { source.data() };
+        mic.audioDeviceStopped();
+        mic.audioDeviceIOCallbackWithContext(input, 1, output, 2, 480, {});
+        require(left == std::array<float, 1025> {} && right == left, "Invio dopo lo stop");
     }
 
     void transport()
@@ -199,11 +268,18 @@ namespace
     }
 }
 
-int main()
+int main(int argc, char** argv)
 {
     try
     {
         juce::ScopedJuceInitialiser_GUI gui;
+        if (argc == 2 && (std::string_view(argv[1]) == "--bridge" || std::string_view(argv[1]) == "--bridge-fixture"))
+        {
+            bridge(std::string_view(argv[1]) == "--bridge-fixture");
+            std::cout << "BRIDGE_OK dual_mono=ok unity=ok local_restore=ok\n";
+            return 0;
+        }
+        if (argc != 1) return 2;
         transport();
         routing();
         automation();
