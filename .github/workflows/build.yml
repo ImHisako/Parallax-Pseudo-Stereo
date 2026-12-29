@@ -20,7 +20,8 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [windows-2025, macos-15, macos-15-intel]
+        # macOS rinviato alla fase finale. Linux verifica il VST3 in Ardour.
+        os: [windows-2025]
         config: [Debug, Release]
         include:
           - os: ubuntu-24.04
@@ -53,11 +54,6 @@ jobs:
           cmake --version
           case "$RUNNER_OS" in
             Windows) generator=(-A x64) ;;
-            macOS)
-              xcodebuild -version
-              xcrun clang++ --version
-              generator=(-G "Unix Makefiles")
-              ;;
             Linux)
               export CC=clang CXX=clang++
               generator=(-G "Unix Makefiles")
@@ -102,15 +98,11 @@ jobs:
             exit 1
           fi
 
-      - name: Archivia i pacchetti
-        if: runner.os != 'Linux'
-        run: tar -czf "$PACKAGE.tar.gz" -C "build/stage/$CONFIG" .
-
       - name: Pubblica i binari di prova
-        if: runner.os != 'Linux'
+        if: runner.os == 'Windows'
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: ${{ env.PACKAGE }}
-          path: ${{ env.PACKAGE }}.tar.gz
+          path: build/stage/${{ matrix.config }}/
           if-no-files-found: error
           retention-days: 14
