@@ -9,7 +9,8 @@ namespace
 {
     // Il formato legacy usa buffer separati. Le due uscite JUCE lavorano
     // su memoria preallocata anche quando l'host riutilizza gli ingressi.
-    class Vst2Instance final : private juce::AudioProcessorListener, private juce::AudioPlayHead
+    class Vst2Instance final : private juce::AudioProcessorListener, private juce::AudioPlayHead,
+                               private juce::ComponentListener
     {
     public:
         explicit Vst2Instance(vst_host_callback callback) : host(callback)
@@ -38,6 +39,7 @@ namespace
 
         ~Vst2Instance() override
         {
+            if (editor) editor->removeComponentListener(this);
             processor.removeListener(this);
             processor.setPlayHead(nullptr);
         }
@@ -57,6 +59,12 @@ namespace
         vst_host_callback host;
         juce::MemoryBlock chunk;
         inline static thread_local const Vst2Instance* receiving = nullptr;
+
+        void componentMovedOrResized(juce::Component& c, bool, bool resized) override
+        {
+            if (resized && c.isShowing())
+                host(&effect, VST_HOST_OPCODE_0F, c.getWidth(), c.getHeight(), nullptr, 0.0f);
+        }
 
         static float getParameter(vst_effect* fx, uint32_t index) noexcept
         {
@@ -132,6 +140,22 @@ namespace
                 switch (opcode)
                 {
                     case VST_EFFECT_OPCODE_CREATE: return 1;
+                    case VST_EFFECT_OPCODE_02: // effSetProgram
+                    {
+                        if (value < 0 || value >= fx->num_programs) return 0;
+                        juce::ScopedValueSetter<const Vst2Instance*> guard(receiving, self);
+                        self->processor.setCurrentProgram(int(value));
+                        return 1;
+                    }
+                    case VST_EFFECT_OPCODE_03: return self->processor.getCurrentProgram();
+                    case VST_EFFECT_OPCODE_05: // effGetProgramName
+                    case VST_EFFECT_OPCODE_1D: // effGetProgramNameIndexed
+                    {
+                        const int i = opcode == VST_EFFECT_OPCODE_05 ? self->processor.getCurrentProgram() : index;
+                        if (! data || i < 0 || i >= fx->num_programs) return 0;
+                        self->processor.getProgramName(i).copyToUTF8(static_cast<char*>(data), 24);
+                        return 1;
+                    }
                     case VST_EFFECT_OPCODE_DESTROY:
                         delete self;
                         return 1;
@@ -191,7 +215,10 @@ namespace
                         if (data == nullptr)
                             return 0;
                         if (! self->editor)
+                        {
                             self->editor.reset(self->processor.createEditor());
+                            self->editor->addComponentListener(self);
+                        }
                         if (opcode == VST_EFFECT_OPCODE_WINDOW_GETRECT)
                         {
                             self->bounds.bottom = static_cast<int16_t>(self->editor->getHeight());
@@ -205,6 +232,7 @@ namespace
                         }
                         return 1;
                     case VST_EFFECT_OPCODE_WINDOW_DESTROY:
+                        if (self->editor) self->editor->removeComponentListener(self);
                         self->editor.reset();
                         return 1;
                     case VST_EFFECT_OPCODE_EFFECT_CATEGORY: return VST_CATEGORY_01;

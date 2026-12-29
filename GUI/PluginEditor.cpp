@@ -1,211 +1,318 @@
 #include "PluginEditor.h"
 #include "Source/PluginProcessor.h"
 
+namespace p = parallax;
+namespace u = parallax::ui;
+
 namespace
 {
-    namespace p = parallax;
-    constexpr std::array<p::Key, p::curve0> order {
-        p::width, p::character, p::transientPreserve, p::bassMono, p::mix, p::outputGain,
-        p::motion, p::depth, p::shape, p::rateSync, p::rate, p::phaseOffset,
-        p::lowMotion, p::highMotion, p::humanize, p::oneShot, p::trigger, p::monoSafe,
-        p::monoCheck
+    struct Row
+    {
+        p::Key key;
+        int x, y, w;
+        const char* help;
     };
 
-    juce::Rectangle<int> row(size_t i)
+    constexpr Row rows[] {
+        { p::monoCheck, 883, 19, 141, "Ascolta la media dei canali. Il goniometro resta in stereo." },
+        { p::width, 34, 313, 278, "Regola la larghezza generata. A zero rimane il segnale di ingresso." },
+        { p::mix, 34, 370, 278, "Miscela il segnale originale con il contributo laterale." },
+        { p::outputGain, 34, 427, 278, "Guadagno dei due canali prima del limiter." },
+        { p::bassMono, 34, 484, 278, "Protegge le frequenze basse dalla nuova componente laterale." },
+        { p::transientPreserve, 34, 541, 278, "Riduce l'apertura sugli attacchi, conservandone la posizione." },
+        { p::character, 34, 598, 278, "Scegli una cascata naturale, delicata o diffusa." },
+        { p::monoSafe, 34, 658, 278, "Riduce la larghezza quando la correlazione rimane bassa." },
+        { p::motion, 359, 313, 330, "Alza Motion per ascoltare la traiettoria." },
+        { p::depth, 359, 370, 330, "Escursione del movimento laterale." },
+        { p::shape, 359, 427, 158, "Seleziona la forma del movimento. Draw usa i punti della curva." },
+        { p::rateSync, 531, 427, 158, "Sincronizza il ciclo ai BPM. Senza tempo valido viene usato Rate." },
+        { p::rate, 359, 484, 158, "Frequenza libera in Hz." },
+        { p::phaseOffset, 531, 484, 158, "Sfasamento fra i due lati. A zero il movimento si annulla." },
+        { p::lowMotion, 359, 541, 158, "Movimento sotto 1,8 kHz, filtrato da Bass Mono." },
+        { p::highMotion, 531, 541, 158, "Movimento sopra 1,8 kHz." },
+        { p::humanize, 359, 598, 330, "Varia la velocità all'interno di ciascun giro senza cambiare la durata." },
+        { p::oneShot, 359, 658, 158, "Esegue un solo ciclo, poi si ferma." },
+        { p::trigger, 531, 658, 158, "Riavvia il ciclo quando One Shot è attivo." },
+        { p::autoMode, 737, 313, 79, "Riduce l'apertura sugli attacchi e sulle sorgenti già larghe." },
+        { p::referenceMatch, 822, 313, 183, "Avvicina il rapporto Side/Mid al riferimento, rispettando le protezioni." },
+        { p::referenceDb, 737, 356, 268, "Rapporto Side/Mid desiderato in dB. Impostalo a mano o acquisiscilo da uno stereo." }
+    };
+
+    void styleBox(juce::ComboBox& box)
     {
-        if (order[i] == p::monoCheck)
-            return { 645, 12, 134, 32 };
-        return { 24 + int(i / 6) * 260, 87 + int(i % 6) * 49, 228, 46 };
+        box.setColour(juce::ComboBox::backgroundColourId, u::field);
+        box.setColour(juce::ComboBox::outlineColourId, u::line);
+        box.setColour(juce::ComboBox::focusedOutlineColourId, u::mint);
+        box.setColour(juce::ComboBox::textColourId, u::text);
+        box.setColour(juce::ComboBox::arrowColourId, u::mint);
     }
 
-    const juce::Rectangle<int> graph { 30, 431, 736, 106 };
-    const juce::Colour accent { 0xff7ee8cf }, panel { 0xff202431 }, muted { 0xffb7c1d9 };
+    void styleButton(juce::Button& button)
+    {
+        button.setColour(juce::TextButton::buttonColourId, u::line);
+        button.setColour(juce::TextButton::buttonOnColourId, u::mint);
+        button.setColour(juce::TextButton::textColourOffId, u::text);
+        button.setColour(juce::TextButton::textColourOnId, u::ink);
+    }
 }
 
 ParallaxEditor::ParallaxEditor(ParallaxProcessor& owner)
-    : AudioProcessorEditor(owner), plugin(owner)
+    : AudioProcessorEditor(owner), plugin(owner), edits(owner, owner.bank),
+      pad(owner.parameters, edits), meters(owner)
 {
-    auto& state = plugin.parameters;
-    for (const auto key : order)
+    setOpaque(true);
+    setFocusContainerType(juce::Component::FocusContainerType::keyboardFocusContainer);
+    presets.setComponentID("presets");
+    presets.setTitle("Preset di fabbrica");
+    presets.setTooltip("Seleziona un preset. Init ripristina i parametri iniziali.");
+    styleBox(presets);
+    for (int i = 0; i < owner.getNumPrograms(); ++i)
+        presets.addItem(owner.getProgramName(i), i + 1);
+    presets.setTextWhenNothingSelected("Personalizzato");
+    presets.setExplicitFocusOrder(++focusOrder);
+    presets.setWantsKeyboardFocus(true);
+    presets.setHasFocusOutline(true);
+    addAndMakeVisible(presets);
+    presets.onChange = [this]
     {
-        const auto& d = p::definitions[key];
-        if (key == p::character || key == p::rateSync || key == p::shape)
+        const int index = presets.getSelectedId() - 1;
+        if (juce::isPositiveAndBelow(index, plugin.getNumPrograms()))
         {
-            auto box = std::make_unique<juce::ComboBox>();
-            box->addItemList(state.getParameter(d.id)->getAllValueStrings(), 1);
-            box->setColour(juce::ComboBox::backgroundColourId, panel);
-            choices[key] = std::make_unique<State::ComboBoxAttachment>(state, d.id, *box);
-            controls[key] = std::move(box);
+            edits.apply(plugin.bank.factory(index));
+            status.setText(plugin.getProgramName(index), juce::dontSendNotification);
+            refresh();
         }
-        else if (key == p::trigger || key == p::monoSafe || key == p::oneShot || key == p::monoCheck)
-        {
-            std::unique_ptr<juce::Button> button;
-            if (key == p::trigger)
-            {
-                auto action = std::make_unique<juce::TextButton>("Trigger   /   Riavvia One Shot");
-                action->setClickingTogglesState(true);
-                action->setColour(juce::TextButton::buttonOnColourId, accent.darker(0.65f));
-                button = std::move(action);
-            }
-            else
-            {
-                button = std::make_unique<juce::ToggleButton>(d.name);
-                button->setColour(juce::ToggleButton::tickColourId, accent);
-            }
-            buttons[key] = std::make_unique<State::ButtonAttachment>(state, d.id, *button);
-            controls[key] = std::move(button);
-        }
-        else
-        {
-            auto slider = std::make_unique<juce::Slider>(juce::Slider::LinearHorizontal,
-                                                          juce::Slider::TextBoxRight);
-            slider->setTextBoxStyle(juce::Slider::TextBoxRight, false, 78, 24);
-            slider->setColour(juce::Slider::thumbColourId, accent);
-            slider->setColour(juce::Slider::trackColourId, accent.darker(0.35f));
-            slider->setColour(juce::Slider::textBoxOutlineColourId, juce::Colours::transparentBlack);
-            sliders[key] = std::make_unique<State::SliderAttachment>(state, d.id, *slider);
-            slider->setTextValueSuffix(juce::String(" ") + d.unit);
-            controls[key] = std::move(slider);
-        }
-        controls[key]->setTitle(d.name);
-        controls[key]->setComponentID(d.id);
-        addAndMakeVisible(*controls[key]);
-    }
-    for (size_t i = 0; i < points.size(); ++i)
-        points[i] = state.getParameter(p::definitions[p::curve0 + i].id);
-    setSize(796, 558);
-    startTimerHz(25);
+    };
+    const auto action = [this](juce::TextButton& button, const char* id, const char* tip, auto fn)
+    {
+        button.setComponentID(id);
+        button.setTitle(tip);
+        button.setTooltip(tip);
+        button.setExplicitFocusOrder(++focusOrder);
+        button.setWantsKeyboardFocus(true);
+        button.setHasFocusOutline(true);
+        styleButton(button);
+        addAndMakeVisible(button);
+        button.onClick = [this, fn] { fn(); refresh(); };
+    };
+    action(open, "openPreset", "Apri un preset XML", [this] { chooseFile(false); });
+    action(save, "savePreset", "Salva i parametri in XML", [this] { chooseFile(true); });
+    action(a, "slotA", "Ascolta la memoria A", [this] { edits.select(0); });
+    action(b, "slotB", "Ascolta la memoria B", [this] { edits.select(1); });
+    action(copy, "copyAB", "Copia la memoria attiva sull'altra", [this] { edits.copy(); });
+    action(undo, "undo", "Annulla l'ultimo gesto", [this] { edits.undo(); });
+    action(redo, "redo", "Ripeti il gesto annullato", [this] { edits.redo(); });
+    for (const auto& row : rows)
+        addParameter(row.key);
+    action(learn, "learn", "Usa il rapporto Side/Mid dell'ingresso stereo", [this] { learnReference(); });
+    status.setTitle("Stato");
+    status.setColour(juce::Label::textColourId, u::soft);
+    status.setText("Riferimento in dB Side/Mid", juce::dontSendNotification);
+    addAndMakeVisible(status);
+    addAndMakeVisible(meters);
+    pad.setExplicitFocusOrder(++focusOrder);
+    addAndMakeVisible(pad);
+    setResizable(true, true);
+    setResizeLimits(832, 576, 1664, 1152);
+    getConstrainer()->setFixedAspectRatio(double(u::width) / u::height);
+    setSize(u::width, u::height);
+    refresh();
+    startTimerHz(30);
 }
 
-ParallaxEditor::~ParallaxEditor()
+ParallaxEditor::~ParallaxEditor() { stopTimer(); }
+
+void ParallaxEditor::addParameter(p::Key key)
 {
-    stopTimer();
-    finishDrawing();
+    auto& state = plugin.parameters;
+    const auto& d = p::definitions[key];
+    if (key == p::character || key == p::rateSync || key == p::shape)
+    {
+        auto box = std::make_unique<juce::ComboBox>();
+        box->addItemList(state.getParameter(d.id)->getAllValueStrings(), 1);
+        styleBox(*box);
+        choices[key] = std::make_unique<State::ComboBoxAttachment>(state, d.id, *box);
+        controls[key] = std::move(box);
+    }
+    else if (d.low == 0 && d.high == 1 && d.step == 1)
+    {
+        auto button = std::make_unique<juce::TextButton>(d.name);
+        button->setClickingTogglesState(true);
+        styleButton(*button);
+        buttons[key] = std::make_unique<State::ButtonAttachment>(state, d.id, *button);
+        controls[key] = std::move(button);
+    }
+    else
+    {
+        auto slider = std::make_unique<juce::Slider>(juce::Slider::LinearHorizontal, juce::Slider::TextBoxRight);
+        slider->setTextBoxStyle(juce::Slider::TextBoxRight, false, 74, 25);
+        slider->setColour(juce::Slider::thumbColourId, u::mint);
+        slider->setColour(juce::Slider::trackColourId, u::mint.darker(0.35f));
+        slider->setColour(juce::Slider::backgroundColourId, u::line);
+        slider->setColour(juce::Slider::textBoxTextColourId, u::text);
+        slider->setColour(juce::Slider::textBoxBackgroundColourId, u::field);
+        slider->setColour(juce::Slider::textBoxOutlineColourId, u::line);
+        sliders[key] = std::make_unique<State::SliderAttachment>(state, d.id, *slider);
+        slider->setTextValueSuffix(juce::String(" ") + d.unit);
+        controls[key] = std::move(slider);
+    }
+    auto& component = *controls[key];
+    component.setTitle(d.name);
+    component.setComponentID(d.id);
+    component.setExplicitFocusOrder(++focusOrder);
+    component.setWantsKeyboardFocus(true);
+    component.setHasFocusOutline(true);
+    for (const auto& row : rows)
+        if (key == row.key)
+        {
+            component.setDescription(juce::String::fromUTF8(row.help));
+            if (auto* client = dynamic_cast<juce::SettableTooltipClient*>(&component))
+                client->setTooltip(component.getDescription());
+        }
+    addAndMakeVisible(component);
+}
+
+void ParallaxEditor::refresh()
+{
+    const int active = edits.active();
+    a.setToggleState(active == 0, juce::dontSendNotification);
+    b.setToggleState(active == 1, juce::dontSendNotification);
+    copy.setButtonText(active == 0 ? "A > B" : "B > A");
+    undo.setEnabled(edits.canUndo());
+    redo.setEnabled(edits.canRedo());
+    const int program = plugin.bank.current() + 1;
+    if (presets.getSelectedId() != program)
+        presets.setSelectedId(program, juce::dontSendNotification);
+    pad.repaint();
 }
 
 void ParallaxEditor::timerCallback()
 {
-    repaint(230, 0, 400, 55);
-    repaint(graph.expanded(6));
+    meters.refresh();
+    refresh();
+}
+
+bool ParallaxEditor::keyPressed(const juce::KeyPress& key)
+{
+    if (! key.getModifiers().isCommandDown()) return false;
+    const auto code = key.getKeyCode();
+    if (code == 'Z' || code == 'z')
+    {
+        if (key.getModifiers().isShiftDown()) edits.redo();
+        else edits.undo();
+    }
+    else if (code == 'Y' || code == 'y') edits.redo();
+    else return false;
+    refresh();
+    return true;
+}
+
+void ParallaxEditor::chooseFile(bool saving)
+{
+    const auto location = juce::File::getSpecialLocation(juce::File::userDocumentsDirectory);
+    chooser = std::make_unique<juce::FileChooser>(saving ? "Salva preset" : "Apri preset",
+            saving ? location.getChildFile("Parallax.xml") : location, "*.xml");
+    using Browser = juce::FileBrowserComponent;
+    const auto flags = Browser::canSelectFiles | (saving ? Browser::saveMode | Browser::warnAboutOverwriting
+                                                          : Browser::openMode);
+    const auto current = plugin.bank.capture();
+    chooser->launchAsync(flags, [safe = juce::Component::SafePointer<ParallaxEditor>(this), saving, current]
+                         (const juce::FileChooser& dialog)
+    {
+        if (safe == nullptr) return;
+        const auto file = dialog.getResult();
+        if (file == juce::File()) return;
+        juce::String info;
+        if (saving)
+        {
+            if (! file.hasFileExtension("xml"))
+                info = "Usa l'estensione .xml";
+            else
+                info = file.replaceWithText(p::Bank::encode(current)) ? "Preset salvato" : "Salvataggio fallito";
+        }
+        else
+        {
+            p::Patch values;
+            if (file.getSize() > 0 && file.getSize() <= 65536 && p::Bank::decode(file.loadFileAsString(), values))
+            {
+                safe->edits.apply(values);
+                info = file.getFileNameWithoutExtension();
+            }
+            else info = "Preset XML non valido";
+        }
+        safe->status.setText(info, juce::dontSendNotification);
+        safe->refresh();
+    });
+}
+
+void ParallaxEditor::learnReference()
+{
+    const float db = plugin.inputRatio();
+    if (! std::isfinite(db))
+    {
+        status.setText("Serve un ingresso stereo attivo", juce::dontSendNotification);
+        return;
+    }
+    auto patch = plugin.bank.capture();
+    patch[p::referenceDb] = juce::jlimit(-42.0f, 0.0f, db);
+    patch[p::referenceMatch] = 1;
+    edits.apply(patch);
+    status.setText("Riferimento acquisito", juce::dontSendNotification);
 }
 
 void ParallaxEditor::resized()
 {
-    for (size_t i = 0; i < order.size(); ++i)
+    const auto factor = std::min(float(getWidth()) / u::width, float(getHeight()) / u::height);
+    scale = juce::AffineTransform::scale(factor).translated((getWidth() - u::width * factor) / 2,
+                                                           (getHeight() - u::height * factor) / 2);
+    const auto place = [this](juce::Component& c, int x, int y, int w, int h)
     {
-        auto area = row(i);
-        const auto key = order[i];
-        controls[key]->setBounds(buttons[key] ? area.withSizeKeepingCentre(area.getWidth(), 30)
-                                               : area.removeFromBottom(26));
+        c.setBounds(x, y, w, h);
+        c.setTransform(scale);
+    };
+    place(presets, 185, 19, 186, 34);
+    place(open, 379, 19, 61, 34);
+    place(save, 447, 19, 64, 34);
+    place(a, 534, 19, 36, 34);
+    place(b, 574, 19, 36, 34);
+    place(copy, 615, 19, 64, 34);
+    place(undo, 702, 19, 80, 34);
+    place(redo, 789, 19, 73, 34);
+    place(meters, 16, 73, 1008, 184);
+    for (const auto& row : rows)
+    {
+        const auto key = row.key;
+        if (buttons[key]) place(*controls[key], row.x, row.y, row.w, 34);
+        else place(*controls[key], row.x, row.y + 21, row.w, 29);
     }
+    place(learn, 737, 418, 268, 34);
+    place(status, 734, 456, 276, 27);
+    place(pad, 737, 527, 268, 135);
 }
 
 void ParallaxEditor::paint(juce::Graphics& g)
 {
-    g.fillAll(juce::Colour(0xff141722));
-    g.setColour(accent);
-    g.setFont(26.0f);
-    g.drawText("Parallax", 24, 10, 168, 34, juce::Justification::centredLeft);
-    g.setFont(14.0f);
-    const auto reading = plugin.meterReading();
-    g.setColour(muted);
-    g.drawText("Correlazione L/R", 230, 7, 132, 21, juce::Justification::centredLeft);
-    g.drawText(reading.valid ? juce::String(reading.value, 2) : juce::String("--"),
-               235, 26, 108, 20, juce::Justification::centredLeft);
-    g.drawText("-1", 350, 26, 30, 20, juce::Justification::centredLeft);
-    g.drawText("0", 460, 26, 30, 20, juce::Justification::centred);
-    g.drawText("+1", 570, 26, 30, 20, juce::Justification::centredRight);
-    g.setColour(juce::Colour(0xffae5968));
-    g.fillRect(355, 16, 120, 6);
-    g.setColour(accent.darker(0.5f));
-    g.fillRect(475, 16, 120, 6);
-    if (reading.valid)
-    {
-        g.setColour(juce::Colours::white);
-        g.fillRect(473 + juce::roundToInt(120 * reading.value), 11, 4, 16);
-    }
-
-    const char* headings[] { "SPAZIO E USCITA", "MOVIMENTO", "BANDE E PROTEZIONE" };
+    g.fillAll(u::ink);
+    g.addTransform(scale);
     for (int i = 0; i < 3; ++i)
     {
-        const int x = 12 + i * 260;
-        g.setColour(panel);
-        g.fillRoundedRectangle(float(x), 55, 252, 330, 9);
-        g.setColour(accent);
-        g.drawText(headings[i], x + 12, 61, 228, 22, juce::Justification::centredLeft);
+        juce::Path logo;
+        logo.addEllipse(18, 19, 34, 34);
+        const auto transform = juce::AffineTransform::scale(0.39f, 1, 35, 36)
+                                .rotated((i - 1) * 0.72f, 35, 36);
+        g.setColour(i == 1 ? u::text : u::mint);
+        g.strokePath(logo, juce::PathStrokeType(1.7f), transform);
     }
-    g.setColour(juce::Colours::white);
-    for (size_t i = 0; i < order.size(); ++i)
-        if (! buttons[order[i]])
-            g.drawText(p::definitions[order[i]].name, row(i).removeFromTop(19),
-                       juce::Justification::centredLeft);
-
-    g.setColour(panel);
-    g.fillRoundedRectangle(12, 395, 772, 151, 9);
-    g.setColour(accent);
-    g.drawText("DRAW", 24, 400, 80, 21, juce::Justification::centredLeft);
-    g.setColour(muted);
-    g.drawText("Trascina per disegnare un ciclo. Alza Motion per ascoltarlo.",
-               101, 400, 663, 21, juce::Justification::centredRight);
-    g.setColour(muted.withAlpha(0.22f));
-    g.drawHorizontalLine(graph.getCentreY(), 30, 766);
-    juce::Path path;
-    for (int i = 0; i <= 8; ++i)
-    {
-        const int x = graph.getX() + i * graph.getWidth() / 8;
-        const float y = graph.getBottom() - points[i % 8]->getValue() * graph.getHeight();
-        g.setColour(muted.withAlpha(0.18f));
-        g.drawVerticalLine(x, float(graph.getY()), float(graph.getBottom()));
-        if (i == 0) path.startNewSubPath(float(x), y);
-        else path.lineTo(float(x), y);
-        g.setColour(i == 8 ? muted : accent);
-        g.fillEllipse(float(x - 4), y - 4, 8, 8);
-    }
-    g.setColour(accent);
-    g.strokePath(path, juce::PathStrokeType(2.0f));
-}
-
-void ParallaxEditor::mouseDown(const juce::MouseEvent& e)
-{
-    if (! graph.expanded(5).contains(e.getPosition()))
-        return;
-    auto* shapeParameter = plugin.parameters.getParameter("shape");
-    shapeParameter->beginChangeGesture();
-    shapeParameter->setValueNotifyingHost(shapeParameter->convertTo0to1(float(p::Wave::draw)));
-    shapeParameter->endChangeGesture();
-    drawing = true;
-    for (auto* point : points)
-        point->beginChangeGesture();
-    mouseDrag(e);
-}
-
-void ParallaxEditor::mouseDrag(const juce::MouseEvent& e)
-{
-    if (! drawing)
-        return;
-    const int next = juce::jlimit(0, 8, juce::roundToInt(8.0f * (e.x - graph.getX()) / graph.getWidth()));
-    const float value = juce::jlimit(0.0f, 1.0f, float(graph.getBottom() - e.y) / graph.getHeight());
-    // Interpolare anche i nodi saltati durante un gesto rapido.
-    if (previous != -1 && previous != next)
-    {
-        const int stride = previous < next ? 1 : -1;
-        for (int i = previous + stride; i != next; i += stride)
-            points[i % 8]->setValueNotifyingHost(previousValue + (value - previousValue)
-                                                  * float(i - previous) / float(next - previous));
-    }
-    points[next % 8]->setValueNotifyingHost(value);
-    previous = next;
-    previousValue = value;
-    repaint(graph.expanded(6));
-}
-
-void ParallaxEditor::mouseUp(const juce::MouseEvent&) { finishDrawing(); }
-
-void ParallaxEditor::finishDrawing()
-{
-    if (drawing)
-        for (auto* point : points)
-            point->endChangeGesture();
-    previous = -1;
-    drawing = false;
+    u::label(g, "Parallax", 63, 24, 114, u::text, 25);
+    u::panel(g, 16, 270, 314, 432);
+    u::panel(g, 341, 270, 367, 432);
+    u::panel(g, 719, 270, 305, 432);
+    u::label(g, "SPAZIO E USCITA", 34, 282, 275, u::mint, 15);
+    u::label(g, "MOVIMENTO", 359, 282, 310, u::copper, 15);
+    u::label(g, "ASSISTENTE", 737, 282, 265, u::mint, 15);
+    u::label(g, "TRAIETTORIA  /  DRAW", 737, 495, 265, u::lilac, 15);
+    u::label(g, "Trascina o usa le frecce", 737, 670, 264, u::soft, 14);
+    for (const auto& row : rows)
+        if (! buttons[row.key])
+            u::label(g, p::definitions[row.key].name, row.x, row.y, row.w);
 }

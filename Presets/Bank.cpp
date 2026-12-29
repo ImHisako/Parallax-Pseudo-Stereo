@@ -1,0 +1,121 @@
+#include "Bank.h"
+#include "ParallaxFactory.h"
+#include <charconv>
+#include <cmath>
+
+namespace parallax
+{
+    namespace
+    {
+        bool parseValues(const juce::XmlElement& xml, Patch& result, bool partial)
+        {
+            if (xml.getFirstChildElement() != nullptr)
+                return false;
+            int attributes = 1; // name per la banca, version per il file utente
+            Patch candidate {};
+            for (size_t i = 0; i < definitions.size(); ++i)
+            {
+                const auto& d = definitions[i];
+                if (partial && ! xml.hasAttribute(d.id))
+                {
+                    candidate[i] = d.initial;
+                    continue;
+                }
+                const auto text = xml.getStringAttribute(d.id);
+                const auto* begin = text.toRawUTF8();
+                const auto* end = begin + text.getNumBytesAsUTF8();
+                float value = 0;
+                const auto parsed = std::from_chars(begin, end, value);
+                if (parsed.ec != std::errc{} || parsed.ptr != end || ! std::isfinite(value)
+                    || value < d.low || value > d.high
+                    || std::abs(std::round(value / d.step) * d.step - value) > 0.0001f)
+                    return false;
+                candidate[i] = value;
+                ++attributes;
+            }
+            if (attributes != xml.getNumAttributes())
+                return false;
+            result = candidate;
+            return true;
+        }
+
+        bool same(const Patch& a, const Patch& b) noexcept
+        {
+            for (size_t i = 0; i < a.size(); ++i)
+                if (std::abs(a[i] - b[i]) > 0.0005f)
+                    return false;
+            return true;
+        }
+    }
+
+    Bank::Bank(State& state)
+    {
+        names[0] = "Init";
+        for (size_t i = 0; i < definitions.size(); ++i)
+        {
+            params[i] = state.getParameter(definitions[i].id);
+            raw[i] = state.getRawParameterValue(definitions[i].id);
+            patches[0][i] = definitions[i].initial;
+        }
+        // Risorsa incorporata a configurazione avvenuta. Nessun file da aprire in playback.
+        const auto xml = juce::parseXML(juce::String::fromUTF8(bankXml));
+        if (! xml || ! xml->hasTagName("ParallaxBank"))
+            return;
+        int index = 1;
+        for (auto* child : xml->getChildIterator())
+        {
+            if (index >= programs || ! child->hasTagName("Preset")
+                || ! parseValues(*child, patches[size_t(index)], true))
+                return;
+            names[size_t(index++)] = child->getStringAttribute("name");
+        }
+    }
+
+    Patch Bank::capture() const noexcept
+    {
+        Patch result;
+        for (size_t i = 0; i < result.size(); ++i)
+            result[i] = raw[i]->load(std::memory_order_relaxed);
+        return result;
+    }
+
+    void Bank::apply(const Patch& values, bool gestures)
+    {
+        for (size_t i = 0; i < values.size(); ++i)
+        {
+            auto* p = params[i];
+            if (std::abs(raw[i]->load(std::memory_order_relaxed) - values[i]) < 0.0005f)
+                continue;
+            if (gestures) p->beginChangeGesture();
+            p->setValueNotifyingHost(p->convertTo0to1(values[i]));
+            if (gestures) p->endChangeGesture();
+        }
+    }
+
+    int Bank::current() const noexcept
+    {
+        const auto patch = capture();
+        for (int i = 0; i < programs; ++i)
+            if (same(patch, patches[size_t(i)]))
+                return i;
+        return -1;
+    }
+
+    juce::String Bank::encode(const Patch& values)
+    {
+        juce::XmlElement xml("ParallaxPreset");
+        xml.setAttribute("version", 1);
+        for (size_t i = 0; i < values.size(); ++i)
+            xml.setAttribute(definitions[i].id, juce::String(values[i], 2));
+        return xml.toString();
+    }
+
+    bool Bank::decode(const juce::String& text, Patch& result)
+    {
+        if (text.isEmpty() || text.getNumBytesAsUTF8() > 65536 || text.contains("<!"))
+            return false;
+        const auto xml = juce::parseXML(text);
+        return xml && xml->hasTagName("ParallaxPreset") && xml->getStringAttribute("version") == "1"
+                   && parseValues(*xml, result, false);
+    }
+}

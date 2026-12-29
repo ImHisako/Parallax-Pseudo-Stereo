@@ -40,6 +40,9 @@ namespace parallax
             ramps[outputGain].setTargetValue(juce::Decibels::decibelsToGain(read(outputGain)));
             ramps[phaseOffset].setTargetValue(read(phaseOffset) / 360.0f);
             ramps[monoCheck].setTargetValue(read(monoCheck));
+            ramps[autoMode].setTargetValue(read(autoMode));
+            ramps[referenceMatch].setTargetValue(read(referenceMatch));
+            ramps[referenceDb].setTargetValue(std::pow(10.0f, read(referenceDb) * 0.1f));
             for (auto k : { humanize, lowMotion, highMotion })
                 ramps[k].setTargetValue(read(k) * 0.01f);
             for (int i = curve0; i <= curve7; ++i)
@@ -66,6 +69,9 @@ namespace parallax
             c.lowMotion = step(lowMotion);
             c.highMotion = step(highMotion);
             c.monoCheck = step(monoCheck);
+            c.autoMode = step(autoMode);
+            c.referenceMatch = step(referenceMatch);
+            c.referencePower = step(referenceDb);
             c.oneShot = shot;
             c.trigger = restart;
             for (size_t i = 0; i < c.curve.size(); ++i)

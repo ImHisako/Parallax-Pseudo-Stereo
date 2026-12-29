@@ -49,7 +49,7 @@ namespace
             const auto* param = plugin.parameters.getParameter(d.id);
             require(param && param->getParameterIndex() == i && param->isAutomatable(), d.id);
             require(near(plugin.parameters.getRawParameterValue(d.id)->load(), d.initial), d.id);
-            if (i < p::curve0)
+            if (i < p::curve0 || i > p::curve7)
                 require(editor->findChildWithID(d.id) != nullptr, d.id);
         }
         auto* box = dynamic_cast<juce::ComboBox*>(editor->findChildWithID("rateSync"));
@@ -68,7 +68,8 @@ namespace
     {
         ParallaxProcessor source, restored;
         const float values[] = { 180, 90, 0.63f, 42, 2, 222, 38, 0, 15, -12, 4,
-                                 4, 225, 42, 1, 1, 15, 65, 1, -92, 40, 20, -32, 0, 30, -85, 95 };
+                                 4, 225, 42, 1, 1, 15, 65, 1, -92, 40, 20, -32, 0, 30, -85, 95,
+                                 1, 1, -19.5f };
         static_assert(std::size(values) == p::count);
         for (int i = 0; i < p::count; ++i)
             change(source, static_cast<p::Key>(i), values[i]);
@@ -110,6 +111,20 @@ namespace
         }
         change(restored, p::width, 33);
         xml->setAttribute("version", 2);
+        invalid(*xml);
+        auto prior = juce::ValueTree::fromXml(*xml);
+        for (int i = p::autoMode; i < p::count; ++i)
+            prior.removeChild(prior.getChildWithProperty("id", p::definitions[i].id), nullptr);
+        juce::AudioProcessor::copyXmlToBinary(*prior.createXml(), state);
+        restored.setStateInformation(state.getData(), int(state.getSize()));
+        for (int i = 0; i < p::count; ++i)
+        {
+            const auto& d = p::definitions[i];
+            require(near(restored.parameters.getRawParameterValue(d.id)->load(),
+                         i < p::autoMode ? values[i] : d.initial), "Migrazione v2 non riuscita");
+        }
+        change(restored, p::width, 33);
+        xml->setAttribute("version", 3);
         xml->getFirstChildElement()->setAttribute("value", "nan");
         invalid(*xml);
         xml->getFirstChildElement()->setAttribute("value", 999);

@@ -24,6 +24,15 @@ do
     -- Cerca la porta pubblicata da VST3, senza assumere l'ordine del wrapper.
     local instance = inserted:to_plugininsert():plugin(0)
     local width = port(instance, "Width")
+    local pad = instance:preset_by_label("Synth Pad")
+    assert(pad and pad.valid and instance:load_preset(pad), "Preset di fabbrica Synth Pad non richiamato")
+    sleep(0.2)
+    local _, _, motion_range = ARDOUR.LuaAPI.plugin_automation(inserted, port(instance, "Motion"))
+    local expected_motion = motion_range.lower + (motion_range.upper - motion_range.lower) * 0.48
+    print("Synth Pad Motion", instance:get_parameter(port(instance, "Motion")), "atteso", expected_motion)
+    assert(math.abs(instance:get_parameter(port(instance, "Motion")) - expected_motion) < 0.001,
+           "Il preset Synth Pad non ha aggiornato Motion")
+    print("PARALLAX_PRESET_OK")
     local node = port(instance, "Curve 1")
     local _, _, bounds = ARDOUR.LuaAPI.plugin_automation(inserted, node)
     node_value = bounds.lower + (bounds.upper - bounds.lower) * 0.25
@@ -82,6 +91,10 @@ do
     assert(not inserted:isnil() and inserted:name() == "Parallax", "VST3 non ripristinato")
     local instance = inserted:to_plugininsert():plugin(0)
     local width = instance:get_parameter(port(instance, "Width"))
+    local motion = port(instance, "Motion")
+    local _, _, range = ARDOUR.LuaAPI.plugin_automation(inserted, motion)
+    assert(math.abs(instance:get_parameter(motion) - range.lower - 0.48 * (range.upper - range.lower)) < 0.001,
+           "Il richiamo di Synth Pad non e' sopravvissuto alla riapertura")
     assert(math.abs(width - width_value) < 0.001, "Width non ripristinato")
     assert(math.abs(instance:get_parameter(port(instance, "Curve 1")) - node_value) < 0.001,
            "Traiettoria Draw non ripristinata")

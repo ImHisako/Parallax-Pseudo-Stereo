@@ -1,6 +1,6 @@
-# Parallax 0.4 · Parametri e stato
+# Parallax 0.5 · Parametri e stato
 
-Il [motore adattivo](motore-adattivo.md) funziona anche a editor chiuso. L'host può salvare e automatizzare tutti i 27 parametri. Per il primo ascolto lasciare Width al 100%, confrontare Mix a 0 e 100% e alzare Motion su una sorgente con armoniche alte. Con Mono Check si ascolta il centro su entrambi i canali.
+Il [motore adattivo](motore-adattivo.md) funziona anche a editor chiuso. L'host può salvare e automatizzare tutti i 30 parametri. Per il primo ascolto lasciare Width al 100%, confrontare Mix a 0 e 100% e alzare Motion su una sorgente con armoniche alte. Con Mono Check si ascolta il centro su entrambi i canali.
 
 ## Identificatori e valori iniziali
 
@@ -28,6 +28,11 @@ L'indice serve agli host VST2. Gli ID di [Parameters.h](../Source/Parameters.h) 
 | 17 | High Motion | `highMotion` | 0–100% | 100% |
 | 18 | Mono Check | `monoCheck` | Spento, acceso | Spento |
 | 19–26 | Curve 1–8 | `curve0`…`curve7` | −100…+100%, passo 1 | 0, 71, 100, 71, 0, −71, −100, −71 |
+| 27 | Auto | `autoMode` | Spento, acceso | Spento |
+| 28 | Reference Match | `referenceMatch` | Spento, acceso | Spento |
+| 29 | Reference S/M | `referenceDb` | −42…0 dB, passo 0,1 | −15 dB |
+
+La [guida ai preset](editor-preset.md) descrive Auto, l'acquisizione del riferimento e il confronto A/B.
 
 Le altre percentuali e il guadagno avanzano a passi di 0,1. Rate usa 0,01 Hz, Bass Mono 1 Hz. Width regola solo il segnale laterale aggiunto. Il movimento parte spento.
 
@@ -41,6 +46,6 @@ Ogni blocco acquisisce i valori atomici di JUCE. Il motore avanza le rampe per c
 
 ## Stato dell'istanza
 
-Lo stato `ParallaxState` versione 2 contiene i 27 valori di `AudioProcessorValueTreeState`. Il salvataggio usa una copia dello stato. Il ripristino controlla versione, ID e valori prima di applicare l'intero insieme. Le sessioni in versione 1 recuperano gli undici valori originali e inizializzano gli altri ai valori di fabbrica. L'analisi e i controlli prima inattivi possono cambiare il suono. Uno stato vuoto della fase 3 lascia invariati i valori correnti. La posizione di riproduzione, il BPM dell'host e le rampe in corso sono transitori.
+Lo stato `ParallaxState` versione 3 contiene i 30 valori di `AudioProcessorValueTreeState`. Il salvataggio usa una copia dello stato. Il ripristino controlla versione, ID e valori prima di applicare l'intero insieme. Le sessioni in versione 1 o 2 recuperano rispettivamente gli undici o ventisette valori originali e inizializzano gli altri ai valori di fabbrica. L'analisi e i controlli prima inattivi possono cambiare il suono. Uno stato vuoto della fase 3 lascia invariati i valori correnti. La posizione di riproduzione, il BPM dell'host e le rampe in corso sono transitori.
 
 La DLL VST2 scambia valori normalizzati e blocchi di stato con l'host. La versione VST3 usa il wrapper JUCE. La [suite di test](build.md) comprende un ripristino su una seconda istanza, una prova di automazione VST2 su Windows e la riproduzione di una curva VST3 nella DAW Ardour.

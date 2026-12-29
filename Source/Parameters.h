@@ -9,7 +9,7 @@ namespace parallax
     enum Key { width, motion, rate, depth, character, bassMono, transientPreserve,
                monoSafe, mix, outputGain, rateSync, shape, phaseOffset, humanize, oneShot,
                trigger, lowMotion, highMotion, monoCheck, curve0, curve1, curve2, curve3,
-               curve4, curve5, curve6, curve7, count };
+               curve4, curve5, curve6, curve7, autoMode, referenceMatch, referenceDb, count };
 
     struct Definition
     {
@@ -47,7 +47,10 @@ namespace parallax
         { "curve4",            "Curve 5",            "Curve5",  "%",-100,     100, 1,      0 },
         { "curve5",            "Curve 6",            "Curve6",  "%",-100,     100, 1,    -71 },
         { "curve6",            "Curve 7",            "Curve7",  "%",-100,     100, 1,   -100 },
-        { "curve7",            "Curve 8",            "Curve8",  "%",-100,     100, 1,    -71 }
+        { "curve7",            "Curve 8",            "Curve8",  "%",-100,     100, 1,    -71 },
+        { "autoMode",          "Auto",               "Auto",    "",    0,       1, 1,      0 },
+        { "referenceMatch",    "Reference Match",    "Match",   "",    0,       1, 1,      0 },
+        { "referenceDb",       "Reference S/M",      "RefSM",   "dB",-42,       0, 0.1f, -15 }
     }};
 
     using State = juce::AudioProcessorValueTreeState;

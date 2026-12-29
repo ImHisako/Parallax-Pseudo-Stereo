@@ -4,6 +4,7 @@
 #include "Controls.h"
 #include "Correlation.h"
 #include "Motion.h"
+#include "WidthAssistant.h"
 #include <algorithm>
 #include <array>
 #include <cmath>
@@ -127,8 +128,10 @@ namespace parallax
             bass.prepare(rate);
             movingBass.prepare(rate);
             oscillator.prepare(rate);
+            assistant.prepare(rate);
             release = static_cast<float>(1.0 - std::exp(-1.0 / (0.050 * rate)));
             sideTrim = outputTrim = 1.0f;
+            scene = {};
             bypassStep = static_cast<float>(1.0 / (0.010 * rate));
             bypass = 0;
             ready = true;
@@ -140,8 +143,9 @@ namespace parallax
                 return dry;
             if (! std::isfinite(dry.left)) dry.left = 0;
             if (! std::isfinite(dry.right)) dry.right = 0;
-            const auto allowed = analysis.process(0.5f * (dry.left + dry.right),
-                                                  0.5f * (dry.left - dry.right), c.transientPreserve);
+            const float mid = 0.5f * (dry.left + dry.right);
+            const float original = 0.5f * (dry.left - dry.right);
+            const auto allowed = analysis.process(mid, original, c.transientPreserve);
             // Togliere i bassi anche prima della modulazione evita di
             // trasportarli sopra il taglio con un movimento veloce.
             const float movingLow = movingBass.process(allowed[0], c.bassMonoHz);
@@ -150,7 +154,8 @@ namespace parallax
                                + bands[1].process(allowed[1], c.character)
                                + pan * (c.lowMotion * movingLow + c.highMotion * allowed[1]);
             const float side = bass.process(spread, c.bassMonoHz);
-            const float delta = side * c.width * c.mix * adaptation.get() * c.gain;
+            const float width = assistant.process(mid, original, side * c.width, c, analysis.spectrum().source);
+            const float delta = side * width * c.mix * adaptation.get() * c.gain;
             const float l = c.gain * dry.left;
             const float r = c.gain * dry.right;
 
@@ -166,6 +171,7 @@ namespace parallax
             const Stereo out { std::clamp(wetL * outputTrim, -1.0f, 1.0f),
                                std::clamp(wetR * outputTrim, -1.0f, 1.0f) };
 
+            scene = out;
             adaptation.observe(out, ! bypassed && c.width * c.mix > 0.0001f, c.monoSafe);
 
             bypass = std::clamp(bypass + (bypassed ? bypassStep : -bypassStep), 0.0f, 1.0f);
@@ -186,6 +192,10 @@ namespace parallax
         const Analysis& getAnalysis() const noexcept { return analysis; }
         CorrelationReading correlation() const noexcept { return adaptation.correlation(); }
         float widthFactor() const noexcept { return adaptation.get(); }
+        float sideFactor() const noexcept { return adaptation.get() * sideTrim; }
+        float limiterGain() const noexcept { return outputTrim; }
+        Stereo stereoScene() const noexcept { return scene; }
+        float referenceRatio() const noexcept { return assistant.referenceRatio(); }
 
     private:
         float recover(float previous, float required) const noexcept
@@ -195,10 +205,12 @@ namespace parallax
         }
 
         Analysis analysis;
+        Stereo scene {};
         std::array<Decorrelator, 2> bands;
         AdaptiveWidth adaptation;
         SideHighPass bass, movingBass;
         Motion oscillator;
+        WidthAssistant assistant;
         bool ready = false;
         float release = 0, sideTrim = 1, outputTrim = 1, bypass = 0, bypassStep = 0;
     };

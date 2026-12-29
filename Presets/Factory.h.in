@@ -1,0 +1,5 @@
+#pragma once
+namespace parallax
+{
+    inline constexpr char bankXml[] = R"Parallax(@PARALLAX_PRESETS@)Parallax";
+}

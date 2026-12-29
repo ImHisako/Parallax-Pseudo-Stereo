@@ -20,7 +20,9 @@ void ParallaxProcessor::prepareToPlay(double sampleRate, int)
 {
     smoothing.prepare(sampleRate);
     stereo.prepare(sampleRate);
+    feed->sampleRate.store(float(sampleRate), std::memory_order_release);
     meter.store(-2.0f, std::memory_order_relaxed);
+    inputPowerRatio.store(-1.0f, std::memory_order_relaxed);
 }
 
 void ParallaxProcessor::processBlock(juce::AudioBuffer<float>& buffer, juce::MidiBuffer&)
@@ -52,13 +54,17 @@ void ParallaxProcessor::render(juce::AudioBuffer<float>& buffer, bool bypassed)
     if (getTotalNumInputChannels() == 1)
         parallax::duplicateMono(left, right, frames);
 
+    feed->beginBlock();
     for (int i = 0; i < frames; ++i)
     {
         const auto controls = smoothing.next();
         const auto output = stereo.process({ left[i], right[i] }, controls, bypassed);
+        feed->push(stereo.stereoScene(), output, stereo.sideFactor(), stereo.limiterGain());
         left[i] = output.left;
         right[i] = output.right;
     }
+    feed->publish();
+    inputPowerRatio.store(stereo.referenceRatio(), std::memory_order_relaxed);
     const auto reading = stereo.correlation();
     meter.store(reading.valid ? reading.value : -2.0f, std::memory_order_relaxed);
 }

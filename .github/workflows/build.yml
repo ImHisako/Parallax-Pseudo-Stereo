@@ -72,11 +72,11 @@ jobs:
             exit 1
           fi
 
-      - name: CTest - stereo, automazione, stato, editor, pacchetti e DLL VST2 su Windows
+      - name: CTest - DSP, preset, editor HiDPI, pacchetti e DLL VST2 su Windows
         run: |
           test_command=(ctest --test-dir build -C "$CONFIG" --output-on-failure --no-tests=error --timeout 90)
           if [[ "$RUNNER_OS" == Linux ]]; then
-            test_command=(xvfb-run -a "${test_command[@]}")
+            test_command=(xvfb-run -a -s "-screen 0 3840x2160x24 -dpi 192" "${test_command[@]}")
           fi
           if ! "${test_command[@]}" 2>&1 | tee build/tests.log; then
             grep -vE 'Passed|Start [0-9]|Test project|Internal ctest|^$' build/tests.log |
@@ -84,7 +84,7 @@ jobs:
             exit 1
           fi
 
-      - name: Verifica automazione VST3 e riapertura della sessione in Ardour
+      - name: Verifica preset, automazione VST3 e riapertura della sessione in Ardour
         if: runner.os == 'Linux'
         run: |
           mkdir -p "$HOME/.vst3"
@@ -94,6 +94,7 @@ jobs:
           export LD_LIBRARY_PATH="/usr/lib/ardour8:${LD_LIBRARY_PATH:-}"
           xvfb-run -a "$scanner" -f -v "$HOME/.vst3/Parallax.vst3"
           if ! timeout 90s xvfb-run -a ardour8-lua Tests/Ardour.lua 2>&1 | tee build/ardour.log ||
+             ! grep -q PARALLAX_PRESET_OK build/ardour.log ||
              ! grep -q PARALLAX_AUTOMATION_OK build/ardour.log ||
              ! grep -q PARALLAX_SESSION_OK build/ardour.log ||
              ! grep -q PARALLAX_ARDOUR_OK build/ardour.log; then

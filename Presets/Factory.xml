@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<ParallaxBank version="1">
+  <Preset name="Vocal Close" width="60" character="1" bassMono="165" transientPreserve="92" mix="82"/>
+  <Preset name="Vocal Wide" width="134" bassMono="145" transientPreserve="85" mix="94"/>
+  <Preset name="Acoustic Guitar" width="112" bassMono="115" transientPreserve="93" motion="9" rate="0.18" depth="24" humanize="18"/>
+  <Preset name="Synth Pad" width="145" character="2" bassMono="135" transientPreserve="42" motion="48" depth="64" rate="0.16" rateSync="1" lowMotion="18" humanize="32"/>
+  <Preset name="Drum Room" width="118" character="2" bassMono="175" transientPreserve="98" mix="78" autoMode="1"/>
+  <Preset name="Broadcast Safe" width="52" character="1" bassMono="185" transientPreserve="96" mix="75" outputGain="-1" autoMode="1"/>
+  <Preset name="Extreme FX" width="184" character="2" bassMono="140" transientPreserve="45" motion="85" depth="88" shape="4" rate="0.60" rateSync="3" lowMotion="25" phaseOffset="150" humanize="40" curve0="-10" curve1="95" curve2="48" curve3="85" curve4="10" curve5="-90" curve6="-38" curve7="-74" outputGain="-3"/>
+</ParallaxBank>

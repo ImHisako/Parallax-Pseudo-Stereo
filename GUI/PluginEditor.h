@@ -1,6 +1,7 @@
 #pragma once
 
-#include "Source/Parameters.h"
+#include "DrawPad.h"
+#include "Meters.h"
 
 class ParallaxProcessor;
 
@@ -11,21 +12,29 @@ public:
     ~ParallaxEditor() override;
     void paint(juce::Graphics&) override;
     void resized() override;
-    void mouseDown(const juce::MouseEvent&) override;
-    void mouseDrag(const juce::MouseEvent&) override;
-    void mouseUp(const juce::MouseEvent&) override;
+    bool keyPressed(const juce::KeyPress&) override;
 
 private:
     void timerCallback() override;
-    void finishDrawing();
+    void refresh();
+    void chooseFile(bool save);
+    void learnReference();
+    void addParameter(parallax::Key);
     using State = parallax::State;
     ParallaxProcessor& plugin;
-    std::array<std::unique_ptr<juce::Component>, parallax::curve0> controls;
-    std::array<std::unique_ptr<State::SliderAttachment>, parallax::curve0> sliders;
-    std::array<std::unique_ptr<State::ComboBoxAttachment>, parallax::curve0> choices;
-    std::array<std::unique_ptr<State::ButtonAttachment>, parallax::curve0> buttons;
-    std::array<juce::RangedAudioParameter*, 8> points {};
-    int previous = -1;
-    float previousValue = 0;
-    bool drawing = false;
+    parallax::EditSession edits;
+    ParallaxDrawPad pad;
+    ParallaxMeters meters;
+    juce::ComboBox presets;
+    juce::TextButton open { "Apri" }, save { "Salva" }, a { "A" }, b { "B" }, copy { "A > B" },
+                     undo { "Annulla" }, redo { "Ripeti" }, learn { "Acquisisci riferimento" };
+    juce::Label status;
+    std::array<std::unique_ptr<juce::Component>, parallax::count> controls;
+    std::array<std::unique_ptr<State::SliderAttachment>, parallax::count> sliders;
+    std::array<std::unique_ptr<State::ComboBoxAttachment>, parallax::count> choices;
+    std::array<std::unique_ptr<State::ButtonAttachment>, parallax::count> buttons;
+    std::unique_ptr<juce::FileChooser> chooser;
+    juce::TooltipWindow tips { this, 550 };
+    juce::AffineTransform scale;
+    int focusOrder = 0;
 };

@@ -2,6 +2,9 @@
 
 #include "DSP/ParameterSmoothing.h"
 #include "DSP/PseudoStereo.h"
+#include "MeterFeed.h"
+#include "Presets/Bank.h"
+#include <limits>
 
 class ParallaxProcessor final : public juce::AudioProcessor
 {
@@ -23,14 +26,28 @@ public:
     bool hasEditor() const override { return true; }
     juce::AudioProcessorEditor* createEditor() override;
 
-    int getNumPrograms() override { return 1; }
-    int getCurrentProgram() override { return 0; }
-    void setCurrentProgram(int) override {}
-    const juce::String getProgramName(int) override { return {}; }
+    int getNumPrograms() override { return parallax::Bank::programs; }
+    int getCurrentProgram() override { return std::max(0, bank.current()); }
+    void setCurrentProgram(int i) override
+    {
+        if (juce::isPositiveAndBelow(i, getNumPrograms()))
+            bank.apply(bank.factory(i), false);
+    }
+    const juce::String getProgramName(int i) override
+    {
+        return juce::isPositiveAndBelow(i, getNumPrograms()) ? bank.name(i) : juce::String();
+    }
     void changeProgramName(int, const juce::String&) override {}
     void getStateInformation(juce::MemoryBlock&) override;
     void setStateInformation(const void*, int) override;
     parallax::State parameters { *this, nullptr, "ParallaxState", parallax::makeLayout() };
+    parallax::Bank bank { parameters };
+    parallax::MeterFeed& meters() noexcept { return *feed; }
+    float inputRatio() const noexcept
+    {
+        const auto power = inputPowerRatio.load(std::memory_order_relaxed);
+        return power > 0 ? 10.0f * std::log10(power) : std::numeric_limits<float>::quiet_NaN();
+    }
     parallax::CorrelationReading meterReading() const noexcept
     {
         const auto value = meter.load(std::memory_order_relaxed);
@@ -40,7 +57,9 @@ public:
 private:
     void render(juce::AudioBuffer<float>&, bool bypassed);
     parallax::PseudoStereo stereo;
+    std::unique_ptr<parallax::MeterFeed> feed = std::make_unique<parallax::MeterFeed>();
     parallax::ParameterSmoothing smoothing { parameters };
     static_assert(std::atomic<float>::is_always_lock_free);
     std::atomic<float> meter { -2.0f };
+    std::atomic<float> inputPowerRatio { -1.0f };
 };

@@ -87,6 +87,7 @@ def test_parameters(handle, effect, call):
              b"Trans", b"Safe", b"Mix", b"OutGain", b"Sync", b"Shape", b"Phase",
              b"Human", b"OneShot", b"Trigger", b"LowMov", b"HighMov", b"MonoChk"]
     names.extend(f"Curve{i}".encode() for i in range(1, 9))
+    names.extend([b"Auto", b"Match", b"RefSM"])
     assert effect.flags & 32 and effect.params == len(names)
     for i, expected in enumerate(names):
         name = c.create_string_buffer(8)
@@ -135,6 +136,19 @@ def test_parameters(handle, effect, call):
         call(12, value=0)
 
 
+def test_programs(handle, effect, call):
+    programs = ["Init", "Vocal Close", "Vocal Wide", "Acoustic Guitar", "Synth Pad",
+                "Drum Room", "Broadcast Safe", "Extreme FX"]
+    assert effect.programs == len(programs)
+    for i, expected in enumerate(programs):
+        name = c.create_string_buffer(24)
+        assert call(29, index=i, data=name) and name.value.decode() == expected
+        assert call(2, value=i) and call(3) == i
+        assert abs(effect.get(handle, 0) * 200 - [100, 60, 134, 112, 145, 118, 52, 184][i]) < 0.001
+    assert not call(2, value=effect.programs)
+    assert call(2, value=0) and call(3) == 0
+
+
 def test_stereo(handle, effect, call):
     effect.set(handle, 8, 1.0)  # Mix al 100%
     effect.set(handle, 6, 0.0)  # Misura la coda senza protezione dei transienti
@@ -177,6 +191,7 @@ def check_instance(library):
         name = c.create_string_buffer(32)
         assert call(45, data=name) and name.value == b"Parallax"
         assert call(58) == 2400
+        test_programs(handle, effect, call)
         test_editor(call)
         effect.set(handle, 8, 0.0)  # Trasparenza del dry, anche con buffer coincidenti
         for rate in (44100, 48000, 96000):
