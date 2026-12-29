@@ -136,33 +136,36 @@ void ParallaxEditor::enableVoicemeeter()
     voicemeeter.setHasFocusOutline(true);
     styleButton(voicemeeter);
     voicemeeter.setColour(juce::TextButton::textColourOffId, u::mint);
-    voicemeeter.onClick = [this]
-    {
-        juce::PopupMenu menu;
-        menu.addItem(1, "Imposta Full Auto Pan per voce");
-        menu.addSeparator();
-        menu.addSectionHeader("Equalizer APO / Impostazioni attuali");
-        menu.addItem(2, "Copia filtro per Out B1");
-        menu.addItem(3, "Copia filtro per Out B2");
-        menu.showMenuAsync(juce::PopupMenu::Options().withTargetComponent(voicemeeter),
-            [safe = juce::Component::SafePointer<ParallaxEditor>(this)](int id)
-            {
-                if (! safe || id == 0) return;
-                namespace vm = parallax::voicemeeter;
-                if (id == 1)
-                {
-                    safe->edits.apply(vm::voice(safe->plugin.bank));
-                    safe->refresh();
-                    safe->status.setText("Full Auto Pan / 0,25 Hz / -6,1 dB", juce::dontSendNotification);
-                    return;
-                }
-                const auto bus = id == 2 ? vm::Bus::b1 : vm::Bus::b2;
-                juce::SystemClipboard::copyTextToClipboard(vm::filter(bus, safe->plugin));
-                safe->status.setText(id == 2 ? "Filtro B1 copiato" : "Filtro B2 copiato", juce::dontSendNotification);
-            });
-    };
+    voicemeeter.onClick = [this] { showVoicemeeterMenu(); };
     addAndMakeVisible(voicemeeter);
     resized();
+}
+
+void ParallaxEditor::showVoicemeeterMenu()
+{
+    juce::PopupMenu menu;
+    menu.addItem(1, "Imposta Full Auto Pan per voce");
+    menu.addSeparator();
+    menu.addSectionHeader("Equalizer APO / Impostazioni attuali");
+    menu.addItem(2, "Copia filtro per Out B1");
+    menu.addItem(3, "Copia filtro per Out B2");
+    const juce::Component::SafePointer<ParallaxEditor> safe(this);
+    menu.showMenuAsync(juce::PopupMenu::Options().withTargetComponent(voicemeeter),
+        [safe](int id)
+        {
+            if (! safe || id == 0) return;
+            namespace vm = parallax::voicemeeter;
+            if (id == 1)
+            {
+                safe->edits.apply(vm::voice(safe->plugin.bank));
+                safe->refresh();
+                safe->status.setText("Full Auto Pan / 0,25 Hz / -6,1 dB", juce::dontSendNotification);
+                return;
+            }
+            const auto bus = id == 2 ? vm::Bus::b1 : vm::Bus::b2;
+            juce::SystemClipboard::copyTextToClipboard(vm::filter(bus, safe->plugin));
+            safe->status.setText(id == 2 ? "Filtro B1 copiato" : "Filtro B2 copiato", juce::dontSendNotification);
+        });
 }
 
 void ParallaxEditor::addParameter(p::Key key)

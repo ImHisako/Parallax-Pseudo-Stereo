@@ -18,6 +18,7 @@ public:
 private:
     void timerCallback() override;
     void refresh();
+    void showVoicemeeterMenu();
     void chooseFile(bool save);
     void learnReference();
     void addParameter(parallax::Key);
