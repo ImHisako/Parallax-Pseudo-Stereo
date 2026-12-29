@@ -21,22 +21,32 @@ namespace parallax
     public:
         void prepare(double rate)
         {
-            ring.assign(size_t(std::max(1L, std::lround(0.050 * rate))), {});
+            ring.resize(size_t(std::max(1L, std::lround(0.050 * rate))));
             hop = std::max(1, int(std::lround(0.005 * rate)));
+            reset();
+        }
+
+        void reset() noexcept
+        {
             untilUpdate = int(ring.size());
             index = 0;
+            filled = false;
             left = right = ll = rr = lr = 0;
             reading = {};
         }
 
         bool push(Stereo v) noexcept
         {
-            const auto old = ring[index];
-            accumulate(old.left, old.right, -1.0);
+            // Dopo reset la finestra si riempie prima di sottrarre dati passati.
+            if (filled)
+                accumulate(ring[index].left, ring[index].right, -1.0);
             ring[index] = v;
             accumulate(v.left, v.right, 1.0);
             if (++index == ring.size())
+            {
                 index = 0;
+                filled = true;
+            }
             if (--untilUpdate > 0)
                 return false;
             untilUpdate = hop;
@@ -64,6 +74,7 @@ namespace parallax
 
         std::vector<Stereo> ring;
         size_t index = 0;
+        bool filled = false;
         int hop = 1, untilUpdate = 1;
         double left = 0, right = 0, ll = 0, rr = 0, lr = 0;
         CorrelationReading reading;
@@ -75,10 +86,15 @@ namespace parallax
         void prepare(double rate)
         {
             meter.prepare(rate);
-            target = factor = 1;
             down = float(-std::expm1(-1.0 / (0.010 * rate)));
             up = float(-std::expm1(-1.0 / (0.150 * rate)));
-            low = high = 0;
+            clearFeedback();
+        }
+
+        void reset() noexcept
+        {
+            meter.reset();
+            clearFeedback();
         }
 
         void observe(Stereo output, bool active, float monoSafe) noexcept
@@ -119,6 +135,12 @@ namespace parallax
         CorrelationReading correlation() const noexcept { return meter.get(); }
 
     private:
+        void clearFeedback() noexcept
+        {
+            target = factor = 1;
+            low = high = 0;
+        }
+
         Correlation meter;
         float factor = 1, target = 1, down = 0, up = 0;
         int low = 0, high = 0;

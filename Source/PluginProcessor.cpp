@@ -25,6 +25,13 @@ void ParallaxProcessor::prepareToPlay(double sampleRate, int)
     inputPowerRatio.store(-1.0f, std::memory_order_relaxed);
 }
 
+void ParallaxProcessor::reset()
+{
+    stereo.reset();
+    meter.store(-2.0f, std::memory_order_relaxed);
+    inputPowerRatio.store(-1.0f, std::memory_order_relaxed);
+}
+
 void ParallaxProcessor::processBlock(juce::AudioBuffer<float>& buffer, juce::MidiBuffer&)
 {
     render(buffer, false);
@@ -39,7 +46,7 @@ void ParallaxProcessor::render(juce::AudioBuffer<float>& buffer, bool bypassed)
 {
     juce::ScopedNoDenormals noDenormals;
     const int frames = buffer.getNumSamples();
-    if (frames == 0)
+    if (frames == 0 || buffer.getNumChannels() < 2)
         return;
 
     // Durante il primo giro del message loop si può ricevere un programma

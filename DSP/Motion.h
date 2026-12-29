@@ -14,6 +14,11 @@ namespace parallax
         {
             period = 1.0 / rate;
             slew = float(-std::expm1(-period / 0.004));
+            reset();
+        }
+
+        void reset() noexcept
+        {
             phase = 0;
             cycle = 0;
             output = 0;

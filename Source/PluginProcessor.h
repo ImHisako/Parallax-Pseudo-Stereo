@@ -18,6 +18,7 @@ public:
     double getTailLengthSeconds() const override { return 0.6; }
     bool isBusesLayoutSupported(const BusesLayout&) const override;
     void prepareToPlay(double, int) override;
+    void reset() override;
     void releaseResources() override {}
     using AudioProcessor::processBlock;
     void processBlock(juce::AudioBuffer<float>&, juce::MidiBuffer&) override;

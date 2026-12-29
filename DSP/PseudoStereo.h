@@ -8,6 +8,7 @@
 #include <algorithm>
 #include <array>
 #include <cmath>
+#include <limits>
 #include <vector>
 
 namespace parallax
@@ -154,14 +155,28 @@ namespace parallax
             ready = true;
         }
 
+        void reset() noexcept
+        {
+            resetWetPath();
+            oscillator.reset();
+            adaptation.reset();
+            assistant.reset();
+            bypass = 0;
+            scene = {};
+        }
+
         Stereo process(Stereo dry, const Controls& c, bool bypassed) noexcept
         {
             if (! ready)
                 return dry;
-            if (! std::isfinite(dry.left)) dry.left = 0;
-            if (! std::isfinite(dry.right)) dry.right = 0;
-            const float mid = 0.5f * (dry.left + dry.right);
-            const float original = 0.5f * (dry.left - dry.right);
+            dry = { clean(dry.left), clean(dry.right) };
+            // Riserva margine ai prodotti e alle potenze della FFT anche se
+            // l'host consegna float finiti anomali. Il bypass conserva il dry.
+            constexpr float bound = 0x1p32f;
+            const float inputL = std::clamp(dry.left, -bound, bound);
+            const float inputR = std::clamp(dry.right, -bound, bound);
+            const float mid = 0.5f * (inputL + inputR);
+            const float original = 0.5f * (inputL - inputR);
             if (bypassed && bypass == 1.0f)
             {
                 // Mantieni tempo, acquisizione del riferimento e misura L/R.
@@ -184,8 +199,8 @@ namespace parallax
             const float side = bass.process(spread, c.bassMonoHz);
             const float width = assistant.process(mid, original, side * c.width, c, analysis.spectrum().source);
             const float delta = side * width * c.mix * adaptation.get() * c.gain;
-            const float l = c.gain * dry.left;
-            const float r = c.gain * dry.right;
+            const float l = c.gain * inputL;
+            const float r = c.gain * inputR;
 
             // Prima si riduce solo il Side aggiunto. Se il segnale diretto
             // supera il fondo scala si applica lo stesso fattore a L e R.
@@ -205,11 +220,7 @@ namespace parallax
             bypass = std::clamp(bypass + (bypassed ? bypassStep : -bypassStep), 0.0f, 1.0f);
             if (bypass == 1.0f)
             {
-                analysis.reset();
-                for (auto& band : bands) band.reset();
-                bass.reset();
-                movingBass.reset();
-                sideTrim = outputTrim = 1;
+                resetWetPath();
                 scene = dry;
                 return dry;
             }
@@ -234,6 +245,21 @@ namespace parallax
         float referenceRatio() const noexcept { return assistant.referenceRatio(); }
 
     private:
+        static float clean(float x) noexcept
+        {
+            // FTZ/DAZ agisce sulle operazioni aritmetiche, non sulle copie in bypass.
+            return std::isfinite(x) && std::abs(x) >= std::numeric_limits<float>::min() ? x : 0.0f;
+        }
+
+        void resetWetPath() noexcept
+        {
+            analysis.reset();
+            for (auto& band : bands) band.reset();
+            bass.reset();
+            movingBass.reset();
+            sideTrim = outputTrim = 1;
+        }
+
         float recover(float previous, float required) const noexcept
         {
             const auto next = previous + (1.0f - previous) * release;

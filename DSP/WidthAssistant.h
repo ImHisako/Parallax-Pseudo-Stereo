@@ -15,6 +15,11 @@ namespace parallax
             follow = s.follow(200);
             attack = s.follow(45);
             relax = s.follow(250);
+            reset();
+        }
+
+        void reset() noexcept
+        {
             midPower = sidePower = addedPower = 0;
             automatic = targetAuto = matched = targetMatch = 1;
             countdown = 0;

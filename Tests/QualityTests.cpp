@@ -1,0 +1,232 @@
+#include "Source/PluginProcessor.h"
+#include <algorithm>
+#include <array>
+#include <cmath>
+#include <cstdint>
+#include <cstring>
+#include <iostream>
+#include <iterator>
+#include <limits>
+#include <stdexcept>
+#include <string_view>
+#include <vector>
+
+namespace
+{
+    namespace p = parallax;
+    using Pair = std::array<float, 2>;
+    using Audio = std::vector<Pair>;
+
+    void require(bool ok, const char* message)
+    {
+        if (! ok) throw std::runtime_error(message);
+    }
+
+    // Contratto host 1.0 indipendente dalla tabella usata dal processore.
+    constexpr std::string_view ids[] {
+        "width", "motion", "rate", "depth", "character", "bassMono", "transientPreserve",
+        "monoSafe", "mix", "outputGain", "rateSync", "shape", "phaseOffset", "humanize",
+        "oneShot", "trigger", "lowMotion", "highMotion", "monoCheck", "curve0", "curve1",
+        "curve2", "curve3", "curve4", "curve5", "curve6", "curve7", "autoMode",
+        "referenceMatch", "referenceDb"
+    };
+    static_assert(std::size(ids) == p::count);
+
+    void configure(ParallaxProcessor& plugin, int channels, int rate, int block)
+    {
+        auto layout = plugin.getBusesLayout();
+        layout.inputBuses.set(0, juce::AudioChannelSet::canonicalChannelSet(channels));
+        require(plugin.setBusesLayout(layout), "Layout QA rifiutato");
+        plugin.setRateAndBufferSizeDetails(rate, block);
+        plugin.prepareToPlay(rate, block);
+        require(plugin.getLatencySamples() == 0 && plugin.getNumPrograms() == 8,
+                "Latenza o numero programmi cambiato");
+    }
+
+    void validate(float x)
+    {
+        std::uint32_t bits = 0;
+        static_assert(sizeof(bits) == sizeof(x));
+        std::memcpy(&bits, &x, sizeof(x));
+        require((bits & 0x7fffffffu) == 0 || (bits & 0x7f800000u) != 0,
+                "Campione subnormale in uscita");
+        require(std::isfinite(x) && std::abs(x) <= 1, "Campione fuori scala o non finito");
+    }
+
+    void hostContract()
+    {
+        ParallaxProcessor plugin, reopened;
+        configure(plugin, 2, 48000, 128);
+        juce::MidiBuffer midi;
+        juce::AudioBuffer<float> block(2, 128);
+        for (int i = 0; i < p::count; ++i)
+        {
+            const auto& d = p::definitions[size_t(i)];
+            auto* control = plugin.parameters.getParameter(d.id);
+            require(ids[i] == d.id && control && control->getParameterIndex() == i
+                    && control->isAutomatable(), d.id);
+            control->beginChangeGesture();
+            for (float value : { 1.0f, 0.0f, 0.75f, 0.25f, 1.0f })
+            {
+                control->setValueNotifyingHost(value);
+                const auto real = plugin.parameters.getRawParameterValue(d.id)->load();
+                require(std::abs(real - control->convertFrom0to1(value)) < 0.0005f, d.id);
+                for (int j = 0; j < block.getNumSamples(); ++j)
+                {
+                    block.setSample(0, j, 0.1f * std::sin(0.13f * j));
+                    block.setSample(1, j, 0.1f * std::cos(0.09f * j));
+                }
+                plugin.processBlock(block, midi);
+                for (int j = 0; j < block.getNumSamples(); ++j)
+                    for (int ch = 0; ch < 2; ++ch)
+                        validate(block.getSample(ch, j));
+            }
+            control->endChangeGesture();
+        }
+
+        juce::MemoryBlock state;
+        plugin.getStateInformation(state);
+        const auto xml = juce::AudioProcessor::getXmlFromBinary(state.getData(), int(state.getSize()));
+        require(xml && xml->hasTagName("ParallaxState") && xml->getIntAttribute("version") == 3,
+                "Schema dello stato cambiato");
+        reopened.setStateInformation(state.getData(), int(state.getSize()));
+        const auto patch = reopened.bank.capture();
+        for (size_t i = 0; i < patch.size(); ++i)
+            require(std::abs(patch[i] - p::definitions[i].high) < 0.0005f, p::definitions[i].id);
+    }
+
+    enum class Input { mono, dualMono, stereo };
+
+    Audio render(ParallaxProcessor& plugin, Input source, bool variable)
+    {
+        constexpr int sizes[] { 0, 1, 7, 63, 512, 32, 127, 2049, 3, 256 };
+        constexpr int count = 12289;
+        Audio result;
+        result.reserve(count);
+        juce::MidiBuffer midi;
+        double side = 0;
+        int block = 0;
+        for (int start = 0; start < count; ++block)
+        {
+            const int n = std::min(count - start, variable ? sizes[block % std::size(sizes)] : 128);
+            juce::AudioBuffer<float> buffer(2, n);
+            for (int i = 0; i < n; ++i)
+            {
+                const auto x = 0.13f * std::cos(0.13f * (start + i));
+                const auto y = source == Input::stereo ? 0.07f * std::sin(0.21f * (start + i)) : x;
+                buffer.setSample(0, i, x);
+                // Il canale di sola uscita in 1→2 può contenere dati arbitrari.
+                buffer.setSample(1, i, source == Input::mono ? -0.75f : y);
+                result.push_back({ x, y });
+            }
+            plugin.processBlock(buffer, midi);
+            for (int i = 0; i < n; ++i)
+            {
+                auto& dry = result[size_t(start + i)];
+                const auto l = buffer.getSample(0, i), r = buffer.getSample(1, i);
+                validate(l);
+                validate(r);
+                require(std::abs(l + r - dry[0] - dry[1]) < 2.e-6f, "Mid o latenza variati");
+                side += std::abs(l - dry[0]);
+                dry = { l, r };
+            }
+            start += n;
+        }
+        require(side > 0.1, "Il percorso elaborato non e' attivo");
+        return result;
+    }
+
+    void layoutAndTransport()
+    {
+        ParallaxProcessor plugin;
+        plugin.setCurrentProgram(4);
+        for (int rate : { 44100, 48000, 88200, 96000, 176400, 192000, 48000, 44100 })
+        {
+            configure(plugin, 1, rate, 128);
+            const auto mono = render(plugin, Input::mono, false);
+            plugin.releaseResources();
+            configure(plugin, 2, rate, 32);
+            require(mono == render(plugin, Input::dualMono, true), "Differenza mono/doppio mono");
+            plugin.releaseResources();
+            configure(plugin, 2, rate, 2049);
+            const auto stereo = render(plugin, Input::stereo, false);
+            require(stereo != mono && plugin.meterReading().valid, "Ingresso R ignorato o meter inattivo");
+            plugin.reset();
+            require(! plugin.meterReading().valid && std::isnan(plugin.inputRatio()),
+                    "Misure precedenti al reset");
+            require(stereo == render(plugin, Input::stereo, true), "Stato residuo dopo reset o cambio blocchi");
+            plugin.releaseResources();
+            require(plugin.getCurrentProgram() == 4, "Programma perso dopo riconfigurazione");
+        }
+    }
+
+    void extremes()
+    {
+        ParallaxProcessor plugin;
+        plugin.setCurrentProgram(4);
+        configure(plugin, 2, 48000, 128);
+        juce::MidiBuffer midi;
+        juce::AudioBuffer<float> buffer(2, 128);
+        const auto tiny = std::numeric_limits<float>::denorm_min();
+        const auto huge = std::numeric_limits<float>::max();
+        const auto inf = std::numeric_limits<float>::infinity();
+        const auto nan = std::numeric_limits<float>::quiet_NaN();
+
+        const auto drive = [&](Pair dry, int blocks, bool bypass = false, bool silent = false)
+        {
+            for (int k = 0; k < blocks; ++k)
+            {
+                for (int ch = 0; ch < 2; ++ch)
+                    std::fill_n(buffer.getWritePointer(ch), 128, dry[ch]);
+                if (bypass) plugin.processBlockBypassed(buffer, midi);
+                else plugin.processBlock(buffer, midi);
+                for (int i = 0; i < 128; ++i)
+                {
+                    const auto l = buffer.getSample(0, i), r = buffer.getSample(1, i);
+                    validate(l);
+                    validate(r);
+                    if (silent)
+                        require(l == 0 && r == 0, "Silenzio contaminato");
+                    if (std::abs(dry[0]) <= 1 && std::abs(dry[1]) <= 1)
+                        require(std::abs(l + r - dry[0] - dry[1]) < 2.e-6f, "DC o somma mono alterata");
+                }
+            }
+        };
+        drive({ 0, 0 }, 64, false, true);
+        drive({ tiny, -tiny }, 64, false, true);
+        drive({ inf, nan }, 16, false, true);
+        drive({ -inf, tiny }, 16, true, true);
+        drive({ tiny, -tiny }, 16, true, true);
+        drive({ 1, 1 }, 128);
+        drive({ -1, -1 }, 128);
+        drive({ 1, -1 }, 128);
+        drive({ 0.25f, -0.125f }, 375);
+        drive({ 0, 0 }, 750);
+        require(buffer.getMagnitude(0, 128) < 1.e-12f, "Coda persistente dopo due secondi");
+        drive({ huge, huge }, 16);
+        drive({ huge, -huge }, 16);
+        drive({ 0, 0 }, 750);
+        drive({ 0.1f, 0.1f }, 16);
+        require(render(plugin, Input::dualMono, true).size() == 12289, "Ripresa dopo sovraccarico");
+        plugin.reset();
+        drive({ 0, 0 }, 64, false, true);
+    }
+}
+
+int main()
+{
+    try
+    {
+        juce::ScopedJuceInitialiser_GUI gui;
+        hostContract();
+        layoutAndTransport();
+        extremes();
+        std::cout << "QA_OK parameters=30 rates=6 layouts=3 reset=ok extremes=ok denormals=ok\n";
+    }
+    catch (const std::exception& e)
+    {
+        std::cerr << e.what() << '\n';
+        return 1;
+    }
+    return 0;
+}

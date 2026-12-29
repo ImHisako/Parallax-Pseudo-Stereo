@@ -33,6 +33,14 @@ if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
 endif()
 add_test(NAME realtime COMMAND ParallaxRealtimeTests)
 
+add_executable(ParallaxQualityTests QualityTests.cpp)
+parallax_link_processor(ParallaxQualityTests)
+add_test(NAME quality COMMAND ParallaxQualityTests)
+
+# Lo stress prolungato ha un timeout dedicato nel workflow Release.
+add_executable(ParallaxSoak Soak.cpp)
+parallax_link_processor(ParallaxSoak)
+
 add_executable(ParallaxProfile Profile.cpp)
 parallax_link_processor(ParallaxProfile)
 if(WIN32)

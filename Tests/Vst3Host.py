@@ -1,0 +1,63 @@
+"""Test del bundle VST3 Windows prodotto da CMake in un host esterno."""
+
+from pathlib import Path
+import sys
+
+import numpy as np
+from pedalboard import load_plugin
+
+
+def param(effect, name):
+    key = name.lower()
+    matches = [p for k, p in effect.parameters.items() if k == key or k.startswith(key + "_")]
+    assert len(matches) == 1, (name, list(effect.parameters))
+    return matches[0]
+
+
+def render(effect, source, rate, size, reset):
+    y = effect.process(source.copy(), sample_rate=rate, buffer_size=size, reset=reset)
+    assert effect.reported_latency_samples == 0
+    assert y.shape == source.shape and np.isfinite(y).all() and np.abs(y).max() <= 1
+    error = np.max(np.abs(y.mean(axis=0) - source.mean(axis=0)))
+    assert error < 1e-6, (rate, size, error)
+    return y
+
+
+def verify(bundle):
+    effect = load_plugin(str(bundle))
+    assert effect.is_effect and not effect.is_instrument
+    t = np.arange(16387, dtype=np.float64)
+    x = (0.09 * np.cos(0.13 * t) + 0.04 * np.sin(0.37 * t)).astype(np.float32)
+    dual = np.stack((x, x))
+    stereo = np.stack((x, np.roll(x, 31) * 0.5))
+    for rate, size in ((44100, 64), (48000, 127), (96000, 512), (48000, 128)):
+        y = render(effect, dual, rate, size, True)
+        assert np.max(np.abs(y[0] - y[1])) > 0.001, "VST3 inattivo"
+        y = render(effect, stereo, rate, size, False)
+        assert np.max(np.abs(y - stereo)) > 0.0001, "Segnale stereo non processato"
+
+    param(effect, "Width").raw_value = 0.0
+    dry = render(effect, stereo, 48000, 128, False)
+    assert np.max(np.abs(dry[:, 2048:] - stereo[:, 2048:])) < 1e-6, "Width zero"
+    param(effect, "Width").raw_value = 0.75
+    param(effect, "Motion").raw_value = 0.45
+    wet = render(effect, dual, 48000, 128, False)
+    assert np.max(np.abs(wet[0, 2048:] - wet[1, 2048:])) > 0.001
+    state = effect.raw_state
+    assert state
+    del effect
+
+    restored = load_plugin(str(bundle))
+    restored.raw_state = state
+    y = render(restored, dual, 48000, 128, False)
+    for name, value in (("Width", 0.75), ("Motion", 0.45)):
+        actual = param(restored, name).raw_value
+        assert abs(actual - value) < 1e-4, (name, actual, value)
+    assert np.max(np.abs(y[0] - y[1])) > 0.001
+    print("VST3_HOST_OK host=Pedalboard rates=3 state=ok latency=0")
+
+
+if __name__ == "__main__":
+    if not __debug__:
+        raise RuntimeError("Usare Python senza -O")
+    verify(Path(sys.argv[1]).resolve(strict=True))

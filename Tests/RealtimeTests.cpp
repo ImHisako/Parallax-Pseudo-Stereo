@@ -182,6 +182,14 @@ namespace
             if (pass) instance.meters().start();
             for (int k = 0; k < 120; ++k)
             {
+                if (k % 17 == 8)
+                {
+                    audit::active = true;
+                    instance.reset();
+                    audit::active = false;
+                    require(! audit::allocations && ! audit::releases && ! audit::locks,
+                            "Operazione inattesa durante il reset");
+                }
                 if (k % 15 == 0) instance.setCurrentProgram(k / 15);
                 for (int n : { 0, 1, 17, 128, 257, 1024 })
                 {

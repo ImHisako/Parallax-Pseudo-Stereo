@@ -40,6 +40,13 @@ jobs:
         with:
           persist-credentials: false
 
+      - name: Python x64 per gli host VST su Windows
+        if: runner.os == 'Windows'
+        uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6.3.0
+        with:
+          python-version: '3.12'
+          architecture: x64
+
       - name: Dipendenze JUCE e Ardour
         if: runner.os == 'Linux'
         run: |
@@ -72,9 +79,9 @@ jobs:
             exit 1
           fi
 
-      - name: CTest - DSP, preset, editor HiDPI, pacchetti e DLL VST2 su Windows
+      - name: CTest - QA, DSP, preset, editor HiDPI, pacchetti e DLL VST2 su Windows
         run: |
-          test_command=(ctest --test-dir build -C "$CONFIG" --output-on-failure --no-tests=error --timeout 90)
+          test_command=(ctest --test-dir build -C "$CONFIG" --output-on-failure --no-tests=error --timeout 150)
           if [[ "$RUNNER_OS" == Linux ]]; then
             # JUCE usa WM_PROTOCOLS nella creazione della finestra nativa.
             # Aspetta che il window manager abbia inizializzato il server X.
@@ -96,6 +103,40 @@ jobs:
             grep -vE 'Passed|Start [0-9]|Test project|Internal ctest|^$' build/tests.log |
               head -10 | while IFS= read -r line; do echo "::error::$line"; done
             exit 1
+          fi
+          grep -E 'tests passed' build/tests.log | while IFS= read -r line; do
+            echo "::notice title=CTest::$line"
+          done
+
+      - name: VST3 Windows in Pedalboard con cambio parametri e ripristino
+        if: runner.os == 'Windows' && matrix.config == 'Release'
+        run: |
+          python -m pip install --only-binary=:all: --require-hashes -r Tests/requirements-vst3.txt
+          if ! python -u Tests/Vst3Host.py "build/stage/$CONFIG/VST3/Parallax.vst3" 2>&1 | tee build/vst3-host.log ||
+             ! grep -q '^VST3_HOST_OK' build/vst3-host.log; then
+            tail -8 build/vst3-host.log | while IFS= read -r line; do echo "::error::$line"; done
+            exit 1
+          fi
+          echo "::notice title=VST3 Windows::$(grep '^VST3_HOST_OK' build/vst3-host.log)"
+
+      - name: Stabilità per due ore di segnale offline senza editor e senza BPM
+        if: matrix.config == 'Release'
+        timeout-minutes: 10
+        run: |
+          soak=(xvfb-run -a build/Tests/ParallaxSoak)
+          if [[ "$RUNNER_OS" == Windows ]]; then
+            soak=("build/Tests/$CONFIG/ParallaxSoak.exe")
+          fi
+          if ! "${soak[@]}" 2>&1 | tee build/soak.log ||
+             ! grep -q '^SOAK_OK' build/soak.log; then
+            echo "::error::Stabilita fallita $(tail -1 build/soak.log)"
+            exit 1
+          fi
+          line=$(grep '^SOAK_OK' build/soak.log)
+          echo "::notice title=Stabilita JUCE::$line"
+          echo "    $line" >> "$GITHUB_STEP_SUMMARY"
+          if [[ "$RUNNER_OS" == Windows ]]; then
+            cp build/soak.log "build/stage/$CONFIG/Profile/soak.txt"
           fi
 
       - name: Compatibilità DSP su Core 2 Conroe emulato

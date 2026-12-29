@@ -3,6 +3,7 @@
 import ctypes as c
 from ctypes import wintypes as win
 from pathlib import Path
+import math
 import sys
 
 
@@ -175,7 +176,37 @@ def test_stereo(handle, effect, call):
         call(12, value=0)
 
 
-def check_instance(library):
+def test_reconfigure(handle, effect, call):
+    """Riattiva la stessa DLL e confronta i blocchi interni di varie dimensioni."""
+    for bad_rate in (0, -48000, math.nan, math.inf):
+        assert not call(10, option=bad_rate)
+    assert not call(11, value=0) and not call(11, value=-1)
+    assert call(2, value=4)
+    frames = 4101
+    array = Float * (frames + 1)
+    dry = array(*(0.13 * math.cos(i * 0.13) for i in range(frames)))
+    for rate in (48000, 44100, 96000, 192000, 48000):
+        baseline = None
+        for size in (128, 1, 257, 2048):
+            assert call(10, option=rate) and call(11, value=size) and call(12, value=1)
+            try:
+                assert effect.delay == 0 and call(52) == round(rate * 0.6)
+                left, right = array(), array()
+                left[frames] = right[frames] = 123
+                inputs = Channels(dry, None if size == 1 else dry)
+                effect.replace(handle, inputs, Channels(left, right), frames)
+                assert left[frames] == right[frames] == 123
+                assert all(abs((left[i] + right[i]) * 0.5 - dry[i]) < 1e-6 for i in range(frames))
+                assert any(abs(left[i] - right[i]) > 0.001 for i in range(frames))
+                actual = bytes(left), bytes(right)
+                if baseline is None:
+                    baseline = actual
+                assert actual == baseline, (rate, size, "Audio dipendente dal buffer VST2")
+            finally:
+                assert call(12, value=0)
+
+
+def check_instance(library, previous=None):
     handle = library.VSTPluginMain(host)
     assert handle
     effect = handle.contents
@@ -191,6 +222,10 @@ def check_instance(library):
         name = c.create_string_buffer(32)
         assert call(45, data=name) and name.value == b"Parallax"
         assert call(58) == 2400
+        if previous is not None:
+            data, values = previous
+            assert call(24, value=len(data), data=c.create_string_buffer(data))
+            assert all(abs(effect.get(handle, i) - v) < 1e-5 for i, v in enumerate(values))
         test_programs(handle, effect, call)
         test_editor(call)
         effect.set(handle, 8, 0.0)  # Trasparenza del dry, anche con buffer coincidenti
@@ -202,6 +237,13 @@ def check_instance(library):
             assert call(12, value=0)
         test_parameters(handle, effect, call)
         test_stereo(handle, effect, call)
+        test_reconfigure(handle, effect, call)
+        effect.set(handle, 0, 0.37)
+        effect.set(handle, 19, 0.25)
+        chunk = Ptr()
+        size = call(23, data=c.byref(chunk))
+        assert 0 < size <= 65536 and chunk
+        return c.string_at(chunk, size), [effect.get(handle, i) for i in range(effect.params)]
     finally:
         call(1)
 
@@ -212,6 +254,6 @@ if __name__ == "__main__":
     dll = c.CDLL(str(Path(sys.argv[1]).resolve(strict=True)))
     dll.VSTPluginMain.argtypes = [Callback]
     dll.VSTPluginMain.restype = c.POINTER(Effect)
-    check_instance(dll)
-    check_instance(dll)
+    state = check_instance(dll)
+    check_instance(dll, state)
     print("Parallax VST2 x64 OK")
