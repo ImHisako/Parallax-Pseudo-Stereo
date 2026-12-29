@@ -27,6 +27,8 @@ Le build macOS Intel e Apple Silicon sono rinviate alla fine del progetto. CMake
 
 ## Verifiche e download
 
+Le [misure della fase 11](ottimizzazione.md) comprendono DFT di riferimento e prove SSE2 e scalari, sorveglianza del percorso audio, profilo Release con 1 e 20 istanze e una sessione di carico in Ardour. I riepiloghi di GitHub Actions indicano tempi e superamenti del budget. La verifica del budget su hardware reale è distinta dalla verifica funzionale della build.
+
 - `processor` verifica il percorso dry con Mix a zero. Controlla i layout 1→2 e 2→2, l'esclusione di layout imprevisti, la creazione e distruzione dell'editor e la latenza dichiarata. Confronta ogni campione con l'ingresso per silenzio, impulso, fondo scala alternato e continua a 44,1, 48 e 96 kHz, con blocchi da 0 a 1024 campioni. In mono controlla anche la somma (L + R) / 2.
 - `adaptive` controlla FFT, rilevamento degli attacchi, classificazione, selezione per banda, correlazione e tempi di intervento. Verifica le cinque forme, la curva, One Shot, Humanize, l'energia mono e la stabilità del livello a regime. Le soglie sono descritte nella [guida al motore](motore-adattivo.md).
 - `stereo` verifica il [motore pseudo-stereo](motore-adattivo.md) con Mix e Width attivi, cambi di Character, bypass, Mono Check, lettura pre-monitor, bassi e sovraccarichi con movimento attivo. Su Windows `vst2_host` verifica anche l'apertura stereo su impulso e il bypass della DLL.

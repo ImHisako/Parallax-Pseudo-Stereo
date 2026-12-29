@@ -45,7 +45,7 @@ jobs:
         run: |
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends \
-            ardour xvfb xauth x11-utils openbox clang libasound2-dev libx11-dev libxext-dev \
+            ardour xvfb xauth x11-utils openbox clang qemu-user libasound2-dev libx11-dev libxext-dev \
             libxrandr-dev libxinerama-dev libxcursor-dev libxcomposite-dev \
             libfreetype-dev libfontconfig1-dev libgl1-mesa-dev
 
@@ -94,9 +94,40 @@ jobs:
           fi
           if ! "${test_command[@]}" 2>&1 | tee build/tests.log; then
             grep -vE 'Passed|Start [0-9]|Test project|Internal ctest|^$' build/tests.log |
-              tail -20 | while IFS= read -r line; do echo "::error::$line"; done
+              head -10 | while IFS= read -r line; do echo "::error::$line"; done
             exit 1
           fi
+
+      - name: Compatibilità DSP su Core 2 Conroe emulato
+        if: runner.os == 'Linux'
+        run: |
+          for test in ParallaxFourierTests ParallaxScalarTests ParallaxAdaptiveTests; do
+            if ! qemu-x86_64 -cpu Conroe "build/Tests/$test" >build/emulated.log 2>&1; then
+              echo "::error::$test - $(tail -1 build/emulated.log)"
+              exit 1
+            fi
+            cat build/emulated.log
+          done
+
+      - name: Profilo Release a 48 kHz con una e venti istanze JUCE
+        if: matrix.config == 'Release'
+        run: |
+          profile=(xvfb-run -a build/Tests/ParallaxProfile)
+          report=build/profile.txt
+          if [[ "$RUNNER_OS" == Windows ]]; then
+            profile=("build/stage/$CONFIG/Profile/ParallaxProfile.exe")
+            report="build/stage/$CONFIG/Profile/results.txt"
+          fi
+          if ! "${profile[@]}" 2>&1 | tee "$report"; then
+            echo "::error::Profilo JUCE fallito $(tail -1 "$report")"
+            exit 1
+          fi
+          grep -q '^active tracks=20' "$report"
+          while IFS= read -r line; do
+            echo "::notice title=Profilo JUCE::$line"
+          done < "$report"
+          echo '### Profilo JUCE' >> "$GITHUB_STEP_SUMMARY"
+          sed 's/^/    /' "$report" >> "$GITHUB_STEP_SUMMARY"
 
       - name: Verifica preset, automazione VST3 e riapertura della sessione in Ardour
         if: runner.os == 'Linux'
@@ -130,6 +161,18 @@ jobs:
             echo "::error::Ultimo messaggio: $(tail -1 build/ardour.log)"
             exit 1
           fi
+
+      - name: Misura di sessione Ardour con venti VST3
+        if: runner.os == 'Linux'
+        run: |
+          if ! timeout 160s xvfb-run -a ardour8-lua Tests/ArdourProfile.lua 2>&1 | tee build/session.log ||
+             ! grep -q PARALLAX_LOAD_OK build/session.log; then
+            tail -8 build/session.log | while IFS= read -r line; do echo "::error::$line"; done
+            exit 1
+          fi
+          line=$(grep PARALLAX_LOAD_OK build/session.log | tail -1)
+          echo "::notice title=Sessione Ardour::$line"
+          echo "    $line" >> "$GITHUB_STEP_SUMMARY"
 
       - name: Pubblica i binari di prova
         if: runner.os == 'Windows'

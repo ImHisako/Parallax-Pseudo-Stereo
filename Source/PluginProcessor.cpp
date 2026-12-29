@@ -1,5 +1,4 @@
 #include "PluginProcessor.h"
-#include "DSP/DryPath.h"
 #include "GUI/PluginEditor.h"
 
 ParallaxProcessor::ParallaxProcessor()
@@ -57,19 +56,33 @@ void ParallaxProcessor::render(juce::AudioBuffer<float>& buffer, bool bypassed)
 
     auto* left = buffer.getWritePointer(0);
     auto* right = buffer.getWritePointer(1);
-    if (getTotalNumInputChannels() == 1)
-        parallax::duplicateMono(left, right, frames);
-
-    feed->beginBlock();
-    for (int i = 0; i < frames; ++i)
+    const auto* inputRight = getTotalNumInputChannels() == 1 ? left : right;
+    const bool collect = feed->beginBlock();
+    const bool moving = smoothing.isMoving();
+    const auto fixed = moving ? parallax::Controls {} : smoothing.next();
+    // Il percorso comune con editor chiuso e valori fissi non attraversa
+    // gli aggiornamenti di tutte le rampe e dei meter ad ogni campione.
+    const auto processSample = [&](int i, const parallax::Controls& c)
     {
-        const auto controls = smoothing.next();
-        const auto output = stereo.process({ left[i], right[i] }, controls, bypassed);
-        feed->push(stereo.stereoScene(), output, stereo.sideFactor(), stereo.limiterGain());
+        const auto output = stereo.process({ left[i], inputRight[i] }, c, bypassed);
         left[i] = output.left;
         right[i] = output.right;
+        return output;
+    };
+    if (! moving && ! collect)
+    {
+        for (int i = 0; i < frames; ++i)
+            processSample(i, fixed);
     }
-    feed->publish();
+    else
+    {
+        for (int i = 0; i < frames; ++i)
+        {
+            const auto output = moving ? processSample(i, smoothing.next()) : processSample(i, fixed);
+            if (collect) feed->push(stereo.stereoScene(), output, stereo.sideFactor(), stereo.limiterGain());
+        }
+    }
+    if (collect) feed->publish();
     inputPowerRatio.store(stereo.referenceRatio(), std::memory_order_relaxed);
     const auto reading = stereo.correlation();
     meter.store(reading.valid ? reading.value : -2.0f, std::memory_order_relaxed);

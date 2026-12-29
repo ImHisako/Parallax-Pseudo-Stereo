@@ -20,7 +20,7 @@ namespace parallax
             previousShot = previousTrigger = finished = false;
         }
 
-        float process(const Controls& c) noexcept
+        float process(const Controls& c, bool audible = true) noexcept
         {
             if (c.oneShot && (! previousShot || c.trigger != previousTrigger))
             {
@@ -35,14 +35,15 @@ namespace parallax
             float target = 0;
             if (! finished)
             {
-                if (c.motion * c.depth > 0)
+                if (audible && c.motion * c.depth > 0)
                 {
                     // La deformazione si annulla a entrambi gli estremi del ciclo.
                     const double bend = c.humanize * noise(cycle + 91u) * 0.24;
                     const double p = phase + bend * phase * (1.0 - phase);
                     const double q = p + c.phaseOffset;
                     const float left = wave(p, c);
-                    const float right = wave(q - std::floor(q), c);
+                    const float right = c.phaseOffset == 0.5f && c.shape == Wave::sine
+                        ? -left : wave(q - std::floor(q), c);
                     target = 0.5f * (left - right) * c.motion * c.depth;
                     if (c.oneShot)
                         target *= float(std::min(1.0, 16.0 * std::min(phase, 1.0 - phase)));

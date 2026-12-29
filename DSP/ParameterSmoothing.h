@@ -25,6 +25,12 @@ namespace parallax
 
         void setInitialPatch(const std::array<float, count>* patch) noexcept { initial = patch; }
         bool needsTempo() const noexcept { return read(rateSync) != 0; }
+        bool isMoving() const noexcept
+        {
+            for (const auto& ramp : ramps)
+                if (ramp.isSmoothing()) return true;
+            return false;
+        }
 
         void updateTargets(double bpm) noexcept
         {
@@ -39,12 +45,22 @@ namespace parallax
             ramps[transientPreserve].setTargetValue(read(transientPreserve) * 0.01f);
             ramps[monoSafe].setTargetValue(read(monoSafe));
             ramps[mix].setTargetValue(read(mix) * 0.01f);
-            ramps[outputGain].setTargetValue(juce::Decibels::decibelsToGain(read(outputGain)));
+            const auto db = read(outputGain);
+            if (db != lastGainDb)
+            {
+                lastGainDb = db;
+                ramps[outputGain].setTargetValue(juce::Decibels::decibelsToGain(db));
+            }
             ramps[phaseOffset].setTargetValue(read(phaseOffset) / 360.0f);
             ramps[monoCheck].setTargetValue(read(monoCheck));
             ramps[autoMode].setTargetValue(read(autoMode));
             ramps[referenceMatch].setTargetValue(read(referenceMatch));
-            ramps[referenceDb].setTargetValue(std::pow(10.0f, read(referenceDb) * 0.1f));
+            const auto reference = read(referenceDb);
+            if (reference != lastReferenceDb)
+            {
+                lastReferenceDb = reference;
+                ramps[referenceDb].setTargetValue(std::pow(10.0f, reference * 0.1f));
+            }
             for (auto k : { humanize, lowMotion, highMotion })
                 ramps[k].setTargetValue(read(k) * 0.01f);
             for (int i = curve0; i <= curve7; ++i)
@@ -91,6 +107,7 @@ namespace parallax
         std::array<std::atomic<float>*, count> raw {};
         std::array<juce::SmoothedValue<float>, count + 3> ramps;
         Wave selectedWave = Wave::sine;
+        float lastGainDb = -1000, lastReferenceDb = -1000;
         bool shot = false, restart = false;
     };
 }

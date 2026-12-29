@@ -21,11 +21,17 @@ namespace parallax
             coefficient = g;
             delay.assign(static_cast<size_t>(std::max(1L, std::lround(delayAt48k * sampleRate / 48000.0))), 0.0f);
             position = 0;
+            invalid = 0;
         }
+
+        // Azzeramento logico, senza percorrere tutto il ritardo sul thread audio.
+        void reset() noexcept { invalid = delay.size(); }
 
         float process(float input) noexcept
         {
-            const float output = coefficient * input + delay[position];
+            const float previous = invalid == 0 ? delay[position] : 0.0f;
+            if (invalid != 0) --invalid;
+            const float output = coefficient * input + previous;
             delay[position] = input - coefficient * output;
             if (++position == delay.size())
                 position = 0;
@@ -34,7 +40,7 @@ namespace parallax
 
     private:
         std::vector<float> delay;
-        size_t position = 0;
+        size_t position = 0, invalid = 0;
         float coefficient = 0;
     };
 
@@ -72,6 +78,11 @@ namespace parallax
             return static_cast<float>(x);
         }
 
+        void reset() noexcept
+        {
+            for (auto& s : sections) s.band = s.low = 0;
+        }
+
     private:
         struct Section { double band = 0, low = 0, a = 0; };
         static constexpr std::array<double, 3> damping { 1.9318516526, 1.4142135624, 0.5176380902 };
@@ -95,6 +106,12 @@ namespace parallax
                 a[i].prepare(rate, upper ? delaysA[i] / 2 : delaysA[i], gainsA[i]);
                 b[i].prepare(rate, upper ? delaysB[i] / 2 : delaysB[i], gainsB[i]);
             }
+        }
+
+        void reset() noexcept
+        {
+            for (auto& stage : a) stage.reset();
+            for (auto& stage : b) stage.reset();
         }
 
         float process(float input, const std::array<float, 3>& character) noexcept
@@ -145,7 +162,18 @@ namespace parallax
             if (! std::isfinite(dry.right)) dry.right = 0;
             const float mid = 0.5f * (dry.left + dry.right);
             const float original = 0.5f * (dry.left - dry.right);
-            const auto allowed = analysis.process(mid, original, c.transientPreserve);
+            if (bypassed && bypass == 1.0f)
+            {
+                // Mantieni tempo, acquisizione del riferimento e misura L/R.
+                // A rampa conclusa nessun crossover, FFT o ritardo da far avanzare.
+                oscillator.process(c, false);
+                assistant.process(mid, original, 0, c, SourceKind::quiet);
+                adaptation.observe(dry, false, c.monoSafe);
+                scene = dry;
+                return dry;
+            }
+            const bool needSpectrum = c.transientPreserve > 0 || c.autoMode > 0;
+            const auto allowed = analysis.process(mid, original, c.transientPreserve, needSpectrum);
             // Togliere i bassi anche prima della modulazione evita di
             // trasportarli sopra il taglio con un movimento veloce.
             const float movingLow = movingBass.process(allowed[0], c.bassMonoHz);
@@ -176,7 +204,15 @@ namespace parallax
 
             bypass = std::clamp(bypass + (bypassed ? bypassStep : -bypassStep), 0.0f, 1.0f);
             if (bypass == 1.0f)
+            {
+                analysis.reset();
+                for (auto& band : bands) band.reset();
+                bass.reset();
+                movingBass.reset();
+                sideTrim = outputTrim = 1;
+                scene = dry;
                 return dry;
+            }
             // Il monitor non alimenta il feedback. A rampa completa usare
             // lo stesso campione per entrambi i canali, senza residui di Side.
             const float centre = 0.5f * (out.left + out.right);
@@ -192,7 +228,7 @@ namespace parallax
         const Analysis& getAnalysis() const noexcept { return analysis; }
         CorrelationReading correlation() const noexcept { return adaptation.correlation(); }
         float widthFactor() const noexcept { return adaptation.get(); }
-        float sideFactor() const noexcept { return adaptation.get() * sideTrim; }
+        float sideFactor() const noexcept { return bypass == 1.0f ? 1.0f : adaptation.get() * sideTrim; }
         float limiterGain() const noexcept { return outputTrim; }
         Stereo stereoScene() const noexcept { return scene; }
         float referenceRatio() const noexcept { return assistant.referenceRatio(); }

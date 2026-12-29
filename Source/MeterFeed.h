@@ -24,12 +24,13 @@ namespace parallax
         }
         void stop() noexcept { open.store(false, std::memory_order_release); }
 
-        void beginBlock() noexcept
+        bool beginBlock() noexcept
         {
             cursor = writeIndex.load(std::memory_order_relaxed);
             limit = open.load(std::memory_order_acquire)
                 ? readIndex.load(std::memory_order_acquire) + capacity : cursor;
             narrowest = minimumGain = 1;
+            return cursor != limit;
         }
 
         void push(Stereo scene, Stereo output, float width, float gain) noexcept

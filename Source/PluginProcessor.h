@@ -61,6 +61,8 @@ private:
     std::unique_ptr<parallax::MeterFeed> feed = std::make_unique<parallax::MeterFeed>();
     parallax::ParameterSmoothing smoothing { parameters };
     static_assert(std::atomic<float>::is_always_lock_free);
+    static_assert(std::atomic<int>::is_always_lock_free);
+    static_assert(std::atomic<juce::AudioPlayHead*>::is_always_lock_free);
     std::atomic<float> meter { -2.0f };
     std::atomic<float> inputPowerRatio { -1.0f };
 };

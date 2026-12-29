@@ -14,6 +14,33 @@ add_executable(ParallaxAdaptiveTests AdaptiveTests.cpp)
 target_include_directories(ParallaxAdaptiveTests PRIVATE "${PROJECT_SOURCE_DIR}")
 target_compile_features(ParallaxAdaptiveTests PRIVATE cxx_std_17)
 add_test(NAME adaptive COMMAND ParallaxAdaptiveTests)
+foreach(variant IN ITEMS Fourier Scalar)
+    add_executable(Parallax${variant}Tests FourierTests.cpp)
+    target_include_directories(Parallax${variant}Tests PRIVATE "${PROJECT_SOURCE_DIR}")
+    target_compile_features(Parallax${variant}Tests PRIVATE cxx_std_17)
+    add_test(NAME fft_${variant} COMMAND Parallax${variant}Tests)
+endforeach()
+target_compile_definitions(ParallaxScalarTests PRIVATE PARALLAX_FORCE_SCALAR=1)
+
+add_executable(ParallaxRealtimeTests RealtimeTests.cpp)
+parallax_link_processor(ParallaxRealtimeTests)
+if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
+    target_compile_definitions(ParallaxRealtimeTests PRIVATE PARALLAX_WRAP_RT=1)
+    foreach(symbol IN ITEMS malloc calloc realloc aligned_alloc posix_memalign free
+                            pthread_mutex_lock pthread_mutex_trylock pthread_rwlock_rdlock pthread_rwlock_wrlock)
+        target_link_options(ParallaxRealtimeTests PRIVATE "LINKER:--wrap=${symbol}")
+    endforeach()
+endif()
+add_test(NAME realtime COMMAND ParallaxRealtimeTests)
+
+add_executable(ParallaxProfile Profile.cpp)
+parallax_link_processor(ParallaxProfile)
+if(WIN32)
+    add_custom_command(TARGET ParallaxProfile POST_BUILD
+        COMMAND "${CMAKE_COMMAND}" -E make_directory "${stage}/Profile"
+        COMMAND "${CMAKE_COMMAND}" -E copy "$<TARGET_FILE:ParallaxProfile>" "${stage}/Profile/"
+        VERBATIM)
+endif()
 add_executable(ParallaxRender Render.cpp)
 target_include_directories(ParallaxRender PRIVATE "${PROJECT_SOURCE_DIR}")
 target_compile_features(ParallaxRender PRIVATE cxx_std_17)

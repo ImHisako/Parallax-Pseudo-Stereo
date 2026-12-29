@@ -3,7 +3,7 @@
 #include <algorithm>
 #include <array>
 #include <cmath>
-#include <complex>
+#include "Fourier.h"
 #include <cstdint>
 
 namespace parallax
@@ -25,7 +25,7 @@ namespace parallax
     {
         std::array<float, 2> flux {}, energy {};
         SourceKind source = SourceKind::quiet;
-        uint64_t frames = 0;
+        uint64_t frames = 0, transforms = 0;
     };
 
     struct BandAnalysis
@@ -39,52 +39,46 @@ namespace parallax
     class SpectrumAnalyser
     {
         static constexpr int n = AnalysisSettings::fftSize;
-        using Complex = std::complex<float>;
 
     public:
         void prepare(const AnalysisSettings& settings)
         {
-            constexpr double twoPi = 6.283185307179586;
             split = std::clamp(int(std::ceil(n * settings.splitHz / settings.sampleRate)), 1, n / 2);
-            ring.fill(0);
-            previous.fill(0);
+            fft.prepare();
             spectrum = {};
-            cursor = 0;
-            remaining = n;
-            for (int i = 0; i < n; ++i)
-            {
-                window[i] = float(0.5 - 0.5 * std::cos(twoPi * i / n));
-                int reversed = 0;
-                for (int k = 1; k < n; k <<= 1)
-                    reversed = (reversed << 1) | ((i & k) != 0 ? 1 : 0);
-                permutation[i] = reversed;
-                if (i < n / 2)
-                    rotations[i] = std::polar(1.0f, float(-twoPi * i / n));
-            }
+            reset();
         }
 
-        void push(float sample) noexcept
+        // I campioni vecchi saranno tutti sovrascritti prima della prima FFT.
+        void reset() noexcept
+        {
+            cursor = nonzero = 0;
+            remaining = n;
+            hasPrevious = false;
+            previousWasSilent = true;
+            clearReading();
+        }
+
+        void push(float sample, bool needed = true) noexcept
         {
             ring[cursor] = sample;
             cursor = (cursor + 1) % n;
+            nonzero = sample != 0 ? n : std::max(0, nonzero - 1);
             if (--remaining != 0)
                 return;
             remaining = AnalysisSettings::hop;
-            for (int i = 0; i < n; ++i)
-                work[permutation[i]] = ring[(cursor + i) % n] * window[i];
-
-            for (int size = 2; size <= n; size *= 2)
+            ++spectrum.frames;
+            if (! needed || nonzero == 0)
             {
-                const int half = size / 2;
-                for (int start = 0; start < n; start += size)
-                    for (int j = 0; j < half; ++j)
-                    {
-                        const auto even = work[start + j];
-                        const auto odd = work[start + j + half] * rotations[j * (n / size)];
-                        work[start + j] = even + odd;
-                        work[start + j + half] = even - odd;
-                    }
+                clearReading();
+                // Il silenzio è uno spettro valido. Una finestra saltata per
+                // i parametri inattivi non è una misura del flusso.
+                hasPrevious = needed;
+                previousWasSilent = true;
+                return;
             }
+            fft.analyse(ring, cursor);
+            ++spectrum.transforms;
 
             std::array<float, 2> sum {}, rise {};
             float peak = 0;
@@ -92,35 +86,41 @@ namespace parallax
             for (int i = 1; i <= n / 2; ++i)
             {
                 const size_t band = i < split ? 0 : 1;
-                const auto power = std::norm(work[i]);
+                const auto power = fft.power(i);
                 const auto magnitude = std::sqrt(power);
                 spectrum.energy[band] += power;
                 peak = std::max(peak, power);
                 sum[band] += magnitude;
-                rise[band] += std::max(0.0f, magnitude - previous[i]);
+                rise[band] += std::max(0.0f, magnitude - (previousWasSilent ? 0.0f : previous[i]));
                 previous[i] = magnitude;
             }
             for (size_t b = 0; b < 2; ++b)
-                spectrum.flux[b] = spectrum.frames > 0 && spectrum.energy[b] > 0.002f
+                spectrum.flux[b] = hasPrevious && spectrum.energy[b] > 0.002f
                     ? rise[b] / (sum[b] + 1.e-10f) : 0.0f;
 
             const float total = spectrum.energy[0] + spectrum.energy[1];
             const float onset = (rise[0] + rise[1]) / (sum[0] + sum[1] + 1.e-10f);
             spectrum.source = total < 0.002f ? SourceKind::quiet
-                : spectrum.frames > 0 && onset > 0.38f ? SourceKind::attack
+                : hasPrevious && onset > 0.38f ? SourceKind::attack
                 : peak > 0.18f * total ? SourceKind::tonal : SourceKind::broad;
-            ++spectrum.frames;
+            previousWasSilent = false;
+            hasPrevious = true;
         }
 
         const Spectrum& get() const noexcept { return spectrum; }
 
     private:
-        std::array<float, n> ring {}, window {};
+        void clearReading() noexcept
+        {
+            spectrum.energy = {};
+            spectrum.flux = {};
+            spectrum.source = SourceKind::quiet;
+        }
+        Fourier<n> fft;
+        std::array<float, n> ring {};
         std::array<float, n / 2 + 1> previous {};
-        std::array<int, n> permutation {};
-        std::array<Complex, n> work {};
-        std::array<Complex, n / 2> rotations {};
-        int cursor = 0, remaining = n, split = 20;
+        int cursor = 0, remaining = n, split = 20, nonzero = 0;
+        bool hasPrevious = false, previousWasSilent = true;
         Spectrum spectrum;
     };
 
@@ -151,6 +151,12 @@ namespace parallax
             high.fill({ norm, -2 * norm, a1, a2 });
         }
 
+        void reset() noexcept
+        {
+            for (auto& f : low) f.z1 = f.z2 = 0;
+            for (auto& f : high) f.z1 = f.z2 = 0;
+        }
+
         std::array<float, 2> process(float sample) noexcept
         {
             return { float(low[1].process(low[0].process(sample))),
@@ -176,7 +182,16 @@ namespace parallax
             adaptation = s.follow(40);
         }
 
-        std::array<float, 2> process(float mid, float originalSide, float preserve) noexcept
+        void reset() noexcept
+        {
+            fft.reset();
+            midSplit.reset();
+            sideSplit.reset();
+            bands = {};
+        }
+
+        std::array<float, 2> process(float mid, float originalSide, float preserve,
+                                     bool needSpectrum = true) noexcept
         {
             const auto body = midSplit.process(mid);
             const auto existing = sideSplit.process(originalSide);
@@ -208,7 +223,7 @@ namespace parallax
                 allowed[b] = band.need * (band.sustained + (1.0f - preserve) * band.transient);
             }
             // Il frame che termina qui sarà disponibile dal campione seguente.
-            fft.push(mid);
+            fft.push(mid, needSpectrum);
             return allowed;
         }
 
