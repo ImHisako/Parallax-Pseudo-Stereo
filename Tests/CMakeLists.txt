@@ -43,6 +43,8 @@ add_test(NAME microphone COMMAND ParallaxMicTests)
 if(TARGET ParallaxMic)
     add_test(NAME microphone_ui COMMAND ParallaxMic --self-test)
     set_tests_properties(microphone_ui PROPERTIES TIMEOUT 20)
+    add_test(NAME microphone_remove_filters COMMAND ParallaxRemoveMic --self-test)
+    add_test(NAME microphone_remove_inventory COMMAND ParallaxRemoveMic --scan-only)
 endif()
 
 # Lo stress prolungato ha un timeout dedicato nel workflow Release.

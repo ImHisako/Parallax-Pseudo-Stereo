@@ -89,7 +89,19 @@ endfunction()
 
 if(WIN32 AND CMAKE_SIZEOF_VOID_P EQUAL 8)
     add_subdirectory(Source/VST2)
+    add_executable(ParallaxRemoveMic WIN32 Source/RemoveMic.cpp)
+    target_compile_features(ParallaxRemoveMic PRIVATE cxx_std_17)
+    target_compile_definitions(ParallaxRemoveMic PRIVATE _WIN32_WINNT=0x0A00)
+    target_link_libraries(ParallaxRemoveMic PRIVATE setupapi newdev shell32)
+    if(MSVC)
+        set_property(TARGET ParallaxRemoveMic PROPERTY MSVC_RUNTIME_LIBRARY "MultiThreaded$<$<CONFIG:Debug>:Debug>")
+    endif()
+    add_custom_command(TARGET ParallaxRemoveMic POST_BUILD
+        COMMAND "${CMAKE_COMMAND}" -E make_directory "${stage}/Mic"
+        COMMAND "${CMAKE_COMMAND}" -E copy "$<TARGET_FILE:ParallaxRemoveMic>" "${stage}/Mic/"
+        VERBATIM)
     add_executable(ParallaxMic WIN32 Source/MicApp.cpp Source/MicStream.h)
+    add_dependencies(ParallaxMic ParallaxRemoveMic)
     parallax_link_processor(ParallaxMic)
     add_custom_command(TARGET ParallaxMic POST_BUILD
         COMMAND "${CMAKE_COMMAND}" -E make_directory "${stage}/Mic"

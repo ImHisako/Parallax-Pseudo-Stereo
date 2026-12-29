@@ -7,9 +7,18 @@
 Con il driver firmato installato su Windows x64, il percorso è Razer Seiren V2 Pro → Parallax Mic → Parallax Send → Parallax Stereo Mic → client Discord con trasmissione stereo. Non servono cavi audio virtuali di terzi, DAW o Equalizer APO. Il plugin VST da solo elabora i canali forniti dal suo host e non crea dispositivi di Windows.
 
 1. Apri `Mic/ParallaxMic.exe`. Scegli il microfono fisico, con ingresso a 48 kHz. L'app legge il primo canale. Controlla la destinazione prima di avviare. Se il driver manca o le uscite Parallax sono ambigue, il pulsante rimane disattivato. Dopo aver sistemato i dispositivi premi **Aggiorna**.
-2. Premi **Avvia microfono**. L'app resta in esecuzione anche se ridotta a icona. **Ferma microfono** o chiudi la finestra per interrompere la cattura. L'app non si avvia in ascolto e non salva l'audio.
+2. Premi **Avvia microfono**. Prima di aprire il flusso Parallax controlla anche il [nome dell'adattatore Windows](https://learn.microsoft.com/en-us/windows/win32/coreaudio/pkey-deviceinterface-friendlyname) associato all'uscita. L'app resta in esecuzione anche se ridotta a icona. Premi **Ferma microfono** o chiudi la finestra per interrompere la cattura. L'app non si avvia in ascolto e non salva l'audio.
 3. In Discord scegli **Parallax Stereo Mic** come ingresso e le tue cuffie come uscita. I nomi possono includere un prefisso localizzato. Riserva l'uscita virtuale Parallax all'app. Ogni suono inviato a quell'uscita può entrare nella chiamata.
 4. Per la verifica remota usa cuffie stereo, un ricevente che abbia entrambi i canali attivi e una chiamata di prova concordata. Se la voce rimane al centro, verifica che **Mono Check** sia spento e che il client conservi due canali anche per la voce in trasmissione. Disattiva per la prova eventuali elaborazioni che uniscono i canali. Il grafico di Parallax mostra il segnale prima di Discord.
+
+## Disinstallare il driver
+
+1. Premi **Ferma microfono**. Chiudi le altre app che usano il dispositivo virtuale, compreso Discord.
+2. Premi **Disinstalla driver**. Puoi anche aprire direttamente `ParallaxRemoveMic.exe` dalla cartella `Mic` o dal pacchetto del driver. Se non trova componenti Parallax, il programma lo segnala e termina.
+3. Autorizza la richiesta di Windows. Controlla l'elenco dei dispositivi e dei pacchetti `oem*.inf` riconosciuti. Per procedere scegli **Sì**. La scelta predefinita è **No**.
+4. Se Windows chiede un riavvio, eseguilo quando puoi. In caso di pacchetto ancora in uso chiudi le app audio e riapri il programma di rimozione. In Parallax Mic premi **Aggiorna**.
+
+La rimozione riguarda l'adattatore virtuale e i relativi pacchetti. Lascia installati il microfono fisico, l'app Parallax, i plugin e i preset. Non riavvia automaticamente Windows.
 
 ## Movimento della voce
 

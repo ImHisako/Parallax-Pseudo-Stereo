@@ -53,7 +53,7 @@ static parallax_mic::StereoPipe linkAudio;'''),
         pWfEx->nAvgBytesPerSec != 192000)
         return STATUS_NO_MATCH;
 
-    '''),
+'''),
     ("            m_pMiniport->StreamClosed(m_ulPin, this);",
      '''            linkAudio.running(m_bCapture != FALSE, false);
             if (!m_bCapture) linkAudio.protect(false);
@@ -66,8 +66,17 @@ static parallax_mic::StereoPipe linkAudio;'''),
         linkAudio.running(m_bCapture != FALSE, State_ == KSSTATE_RUN);
     m_KsState = State_;'''),
     ("        // Write sine wave to buffer.", "        // Receive stereo frames from Parallax."),
+    ("        WriteBytes(ByteDisplacement);",
+     '''        if (ByteDisplacement > m_ulDmaBufferSize)
+        {
+            linkAudio.discontinuity();
+            RtlZeroMemory(m_pDmaBuffer, m_ulDmaBufferSize);
+        }
+        else WriteBytes(ByteDisplacement);'''),
     (("        if (!g_DoNotCreateDataFiles)\n", "    }\n    \n    // Increment the DMA position"),
-     "        ReadBytes(ByteDisplacement);\n"),
+     '''        if (ByteDisplacement > m_ulDmaBufferSize) linkAudio.discontinuity();
+        else ReadBytes(ByteDisplacement);
+'''),
     ("This function writes the audio buffer using a sine wave generator", "Receive PCM16 stereo frames or silence."),
     ("This function reads the audio buffer and saves the data in a file.", "Send PCM16 stereo frames to the capture pin."),
     ("m_ToneGenerator.GenerateSine(m_pDmaBuffer + bufferOffset, runWrite);",
@@ -80,7 +89,7 @@ static parallax_mic::StereoPipe linkAudio;'''),
         linkAudio.protect(!NT_SUCCESS(ntStatus) || !drmRights || drmRights->CopyProtect ||
                           drmRights->DigitalOutputDisable || contentId != 0);
 
-    '''),
+'''),
 ])
 assert "m_SaveData" not in stream and "m_ToneGenerator" not in stream
 
@@ -96,7 +105,35 @@ text = text.replace("        STATIC_AUDIO_SIGNALPROCESSINGMODE_RAW,", """       
         STATIC_AUDIO_SIGNALPROCESSINGMODE_RAW,""")
 assert "192000," in text and "STATIC_AUDIO_SIGNALPROCESSINGMODE_DEFAULT" in text
 wave.write_text(text, encoding="utf-8")
-edit(filters / "micarray1toptable.h", [("&KSNODETYPE_MICROPHONE_ARRAY,", "&KSNODETYPE_MICROPHONE,")])
+
+# Lo schema di esempio dichiara controlli hardware simulati. Collegare i pin
+# direttamente lascia volume e mute al motore di Windows in modalità condivisa.
+for name, first, last in (
+    ("MicArray1", "KSPIN_TOPO_MIC_ELEMENTS", "KSPIN_TOPO_BRIDGE"),
+    ("Speaker", "KSPIN_TOPO_WAVEOUT_SOURCE", "KSPIN_TOPO_LINEOUT_DEST"),
+):
+    table = filters / (name.lower() + "toptable.h")
+    connection = name + "TopoMiniportConnections"
+    nodes = name + "TopologyNodes"
+    topology = edit(table, [
+        (("static\nPCPROPERTY_ITEM " + name + "PropertiesVolume[]",
+          "static\nPCCONNECTION_DESCRIPTOR " + connection), ""),
+        (("    //  FromNode,", "};"),
+         "    { PCFILTER_NODE, " + first + ", PCFILTER_NODE, " + last + " }\n"),
+        (("  SIZEOF_ARRAY(" + nodes + "),", "  SIZEOF_ARRAY(" + connection + "),"),
+         "  0,                                            // NodeCount\n"
+         "  NULL,                                         // Nodes\n"),
+    ])
+    assert "KSNODETYPE_MUTE" not in topology and "KSNODETYPE_VOLUME" not in topology
+
+edit(filters / "micarray1toptable.h", [
+    ("&KSNODETYPE_MICROPHONE_ARRAY,", "&KSNODETYPE_MICROPHONE,"),
+    (("    },\n    {\n        &KSPROPSETID_Audio,\n        KSPROPERTY_AUDIO_MIC_ARRAY_GEOMETRY,", "};"),
+     "    }\n"),
+])
+edit(filters / "micarraytopo.cpp", [
+    (("pDesc->ChannelMapping = 0;", "\n"), "pDesc->ChannelMapping = KSAUDIO_SPEAKER_STEREO;"),
+])
 
 inf = (main / "SimpleAudioSample.inx").read_text(encoding="utf-16")
 inf = inf[:inf.index("[SignatureAttributes]")] + inf[inf.index("[Manufacturer]"):]

@@ -91,6 +91,9 @@ namespace
             silent();
         }
         send();
+        pipe.discontinuity();
+        silent();
+        send();
         pipe.protect(true);
         silent();
         send();
@@ -101,6 +104,56 @@ namespace
         send();
         pipe.receive(dst.data(), unsigned(dst.size()));
         require(src == dst, "Ripresa dopo overflow");
+    }
+
+    void automation()
+    {
+        ParallaxProcessor instance;
+        auto patch = instance.bank.capture();
+        patch[p::width] = 0;
+        patch[p::rate] = 0.01f;
+        instance.bank.apply(patch, false);
+        instance.prepareToPlay(48000, 127);
+        juce::AudioBuffer<float> block(2, 127);
+        juce::MidiBuffer midi;
+        float last = 0.125f;
+        auto transition = [&](float expected, bool bypass = false)
+        {
+            instance.bank.apply(patch, false);
+            for (int j = 0; j < 10; ++j)
+            {
+                for (int ch = 0; ch < 2; ++ch)
+                    std::fill_n(block.getWritePointer(ch), 127, 0.125f);
+                if (bypass) instance.processBlockBypassed(block, midi);
+                else instance.processBlock(block, midi);
+                for (int i = 0; i < 127; ++i)
+                {
+                    const auto l = block.getSample(0, i), r = block.getSample(1, i);
+                    require(std::abs(l - last) < 0.001f, "Salto durante il cambio del pan");
+                    require(std::abs(l + r - 0.25f) < 1.e-6f, "Variazione del Mid");
+                    last = l;
+                }
+            }
+            require(std::abs(last - expected) < 1.e-6f, "Livello a fine transizione");
+        };
+        patch[p::fullAutoPan] = 1;
+        transition(0);
+        patch[p::panReverse] = 1;
+        transition(0.25f);
+        patch[p::mix] = 50;
+        transition(0.1875f);
+        patch[p::monoCheck] = 1;
+        transition(0.125f);
+        patch[p::monoCheck] = 0;
+        transition(0.1875f);
+        transition(0.125f, true);
+        transition(0.1875f);
+        patch[p::mix] = 0;
+        transition(0.125f);
+        patch[p::mix] = 100;
+        transition(0.25f);
+        patch[p::fullAutoPan] = 0;
+        transition(0.125f);
     }
 
     void movement(int rate, int channels, bool reverse)
@@ -153,6 +206,7 @@ int main()
         juce::ScopedJuceInitialiser_GUI gui;
         transport();
         routing();
+        automation();
         for (int rate : { 44100, 48000, 96000 })
             for (int channels : { 1, 2 })
                 for (bool reverse : { true, false }) movement(rate, channels, reverse);

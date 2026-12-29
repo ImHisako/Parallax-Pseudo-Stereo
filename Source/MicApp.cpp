@@ -1,10 +1,58 @@
 #include "MicStream.h"
 #include "GUI/Theme.h"
+#ifndef NOMINMAX
+ #define NOMINMAX
+#endif
+#include <windows.h>
+#include <mmdeviceapi.h>
+#include <propsys.h>
+#include <wrl/client.h>
+#include <initguid.h>
+#include <functiondiscoverykeys_devpkey.h>
 
 namespace
 {
     namespace u = parallax::ui;
     using parallax::MicStream;
+
+    // Il nome dell'endpoint è modificabile in Windows. Prima di aprire il
+    // microfono controllare anche il nome dell'adattatore indicato dal driver.
+    bool matchesAdapter(const juce::String& selected)
+    {
+        using Microsoft::WRL::ComPtr;
+        ComPtr<IMMDeviceEnumerator> enumerator;
+        ComPtr<IMMDeviceCollection> devices;
+        UINT size = 0;
+        if (FAILED(CoCreateInstance(__uuidof(MMDeviceEnumerator), nullptr, CLSCTX_INPROC_SERVER,
+                                    IID_PPV_ARGS(enumerator.GetAddressOf())))
+            || FAILED(enumerator->EnumAudioEndpoints(eRender, DEVICE_STATE_ACTIVE, devices.GetAddressOf()))
+            || FAILED(devices->GetCount(&size))) return false;
+
+        unsigned matches = 0;
+        for (UINT i = 0; i < size; ++i)
+        {
+            ComPtr<IMMDevice> endpoint;
+            ComPtr<IPropertyStore> props;
+            if (FAILED(devices->Item(i, endpoint.GetAddressOf()))
+                || FAILED(endpoint->OpenPropertyStore(STGM_READ, props.GetAddressOf()))) continue;
+            auto read = [&](const PROPERTYKEY& key)
+            {
+                PROPVARIANT value {};
+                juce::String result;
+                if (SUCCEEDED(props->GetValue(key, &value)) && value.vt == VT_LPWSTR)
+                    result = value.pwszVal;
+                PropVariantClear(&value);
+                return result;
+            };
+            if (read(PKEY_Device_FriendlyName) == selected)
+            {
+                const auto adapter = read(PKEY_DeviceInterface_FriendlyName);
+                if (adapter != "Parallax Stereo Mic" && adapter != "Parallax Send") return false;
+                ++matches;
+            }
+        }
+        return matches == 1;
+    }
 
     class MicPanel final : public juce::Component, private juce::Timer
     {
@@ -19,11 +67,24 @@ namespace
             input.onChange = [this] { update(); };
             refresh.onClick = [this] { scan(); };
             toggle.onClick = [this] { if (device) stop(); else start(); };
+            uninstall.setTitle("Disinstalla il driver Parallax Stereo Mic");
+            uninstall.onClick = [this]
+            {
+                if (device) return;
+                const auto tool = juce::File::getSpecialLocation(juce::File::currentExecutableFile)
+                                    .getSiblingFile("ParallaxRemoveMic.exe");
+                if (! tool.existsAsFile() || ! tool.startAsProcess())
+                    update("ParallaxRemoveMic.exe non disponibile. Estrai tutta la cartella Mic.");
+                else
+                    update("Dopo la disinstallazione premi Aggiorna.");
+            };
             status.setColour(juce::Label::textColourId, u::soft);
             addAndMakeVisible(input);
             addAndMakeVisible(refresh);
             addAndMakeVisible(toggle);
+            addAndMakeVisible(uninstall);
             addAndMakeVisible(status);
+            editor->setResizable(false, false);
             addAndMakeVisible(*editor);
             setSize(u::width, u::height + 84);
             if (! probe) scan();
@@ -46,7 +107,8 @@ namespace
             input.setBounds(94, 11, w - 386, 34);
             refresh.setBounds(w - 281, 11, 100, 34);
             toggle.setBounds(w - 170, 11, 152, 34);
-            status.setBounds(15, 49, w - 30, 26);
+            status.setBounds(15, 48, w - 200, 32);
+            uninstall.setBounds(w - 170, 50, 152, 28);
             editor->setBounds(0, 84, w, getHeight() - 84);
         }
 
@@ -81,6 +143,7 @@ namespace
             const bool running = device != nullptr;
             input.setEnabled(! running);
             refresh.setEnabled(! running);
+            uninstall.setEnabled(! running);
             toggle.setEnabled(running || (input.getSelectedId() > 0 && output.isNotEmpty()));
             toggle.setButtonText(running ? "Ferma microfono" : "Avvia microfono");
             toggle.setColour(juce::TextButton::buttonColourId, running ? u::copper : u::mint);
@@ -103,6 +166,8 @@ namespace
             if (MicStream::destination(type->getDeviceNames(false)) != output
                 || ! type->getDeviceNames(true).contains(source) || MicStream::isParallax(source))
                 return stop("Dispositivi cambiati. Premi Aggiorna.");
+            if (! matchesAdapter(output))
+                return stop("Adattatore Parallax non verificato. Invio bloccato.");
             device.reset(type->createDevice(output, source));
             if (! device) return stop("Apertura WASAPI fallita. Controlla il driver e il microfono.");
             const auto error = device->open(juce::BigInteger(1), juce::BigInteger(3),
@@ -138,7 +203,7 @@ namespace
         std::unique_ptr<juce::AudioProcessorEditor> editor { stream.processor.createEditor() };
         juce::ComboBox input;
         juce::Label status;
-        juce::TextButton refresh { "Aggiorna" }, toggle;
+        juce::TextButton refresh { "Aggiorna" }, toggle, uninstall { "Disinstalla driver" };
         juce::String output;
         std::unique_ptr<juce::AudioIODeviceType> type;
         std::unique_ptr<juce::AudioIODevice> device;

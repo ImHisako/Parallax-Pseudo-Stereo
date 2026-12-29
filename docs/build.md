@@ -14,6 +14,8 @@ Su Windows CMake compila anche il target `Parallax_VST2`. L'adattatore usa le [d
 
 L'app [Parallax Mic](microfono.md) è inclusa in `Mic/ParallaxMic.exe`. Il job separato del [driver](../Driver/README.md) pubblica un archivio `UNSIGNED`. Non installa il dispositivo e non attiva microfoni. Il test `microphone` verifica il percorso mono → pan → PCM stereo, gli arresti, la ripresa della coda e la selezione delle uscite. Su Windows `microphone_ui` verifica anche l'avvio dell'app con acquisizione disattivata.
 
+Il programma `ParallaxRemoveMic.exe` viene incluso nell'archivio del driver e nella cartella `Mic`. I test `microphone_remove_filters` e `microphone_remove_inventory` verificano l'identificazione con dati simulati e la scansione in sola lettura. Il job WaveRT verifica il riconoscimento dell'INF appena generato. La CI non autorizza modifiche ai driver installati.
+
 ## Riprodurre i comandi dei runner
 
 Su Windows, con gli strumenti C++ di Visual Studio e una versione di CMake che li riconosca, configurare una volta e compilare le due varianti. CMake rileva la versione di Visual Studio presente sul runner.

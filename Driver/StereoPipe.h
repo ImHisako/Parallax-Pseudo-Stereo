@@ -82,6 +82,8 @@ namespace parallax_mic
 
         bool connected() noexcept { return render.load() && capture.load() && !blocked.load(); }
 
+        void discontinuity() noexcept { generation.bump(); }
+
         void send(const unsigned char* src, unsigned bytes) noexcept
         {
             const unsigned stamp = generation.load();
@@ -92,7 +94,7 @@ namespace parallax_mic
             if (frames > space)
             {
                 // Il lettore ripartirà con audio nuovo dopo uno sforamento.
-                generation.bump();
+                discontinuity();
                 return;
             }
             for (unsigned i = 0; i < frames; ++i)

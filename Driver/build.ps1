@@ -74,6 +74,13 @@ try {
     foreach ($ext in 'sys','inf','cat') {
         if ((Get-Item "$stage\ParallaxMic.$ext").Length -lt 256) { throw "File $ext incompleto" }
     }
+    # Verifica i criteri di riconoscimento rispetto all'INF effettivo, senza installarlo.
+    Invoke-DriverTool cl.exe @('/nologo', '/std:c++17', '/EHsc', '/O2', '/MT', '/guard:cf',
+        '/D_WIN32_WINNT=0x0A00', "$PSScriptRoot\..\Source\RemoveMic.cpp", '/link', '/subsystem:windows',
+        '/guard:cf', "/out:$base\ParallaxRemoveMic.exe", 'setupapi.lib', 'newdev.lib', 'shell32.lib', 'user32.lib')
+    $probe = Start-Process -FilePath "$base\ParallaxRemoveMic.exe" -WorkingDirectory $stage -ArgumentList '--verify-inf' -WindowStyle Hidden -Wait -PassThru
+    if ($probe.ExitCode -ne 0) { throw "Il programma di rimozione non riconosce ParallaxMic.inf" }
+    Copy-Item -LiteralPath "$base\ParallaxRemoveMic.exe" -Destination $stage
     Copy-Item -LiteralPath "$base\LICENSE" -Destination "$stage\LICENSE-Microsoft.txt"
     Copy-Item -LiteralPath "$PSScriptRoot\README.md" -Destination $stage
     Write-Host '::notice title=Parallax Stereo Mic::Pacchetto WaveRT x64 verificato con InfVerif e Inf2Cat. Firma Microsoft ancora necessaria.'
