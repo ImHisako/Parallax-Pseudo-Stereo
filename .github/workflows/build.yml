@@ -114,7 +114,19 @@ jobs:
              ! grep -q PARALLAX_ARDOUR_OK build/ardour.log; then
             # GitHub espone al massimo dieci annotazioni di errore per step.
             grep -E 'PARALLAX_|[Ee]rror|Tests/Ardour.lua|assertion|failed|Segmentation|Aborted' build/ardour.log |
-              tail -9 | while IFS= read -r line; do echo "::error::$line"; done
+              tail -8 | while IFS= read -r line; do echo "::error::$line"; done
+            python3 - <<'PY'
+          import base64, os, pathlib, re
+          from xml.etree import ElementTree as ET
+          session = pathlib.Path(os.environ["RUNNER_TEMP"]) / "ParallaxSession" / "ParallaxSession.ardour"
+          if session.exists():
+              for node in ET.parse(session).iter("chunk"):
+                  data = base64.b64decode(node.text or "")
+                  state = re.search(rb"<ParallaxState.*?</ParallaxState>", data, re.S)
+                  if state:
+                      params = {e.get("id"):e.get("value") for e in ET.fromstring(state[0])}
+                      print("::error::Stato VST3 nel file", {k:params.get(k) for k in ("width", "motion", "curve0")})
+          PY
             echo "::error::Ultimo messaggio: $(tail -1 build/ardour.log)"
             exit 1
           fi

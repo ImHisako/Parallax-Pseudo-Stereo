@@ -17,11 +17,13 @@ namespace parallax
 
         void prepare(double sampleRate)
         {
+            initial = nullptr;
             updateTargets(0.0);
             for (auto& ramp : ramps)
                 ramp.reset(sampleRate, 0.020);
         }
 
+        void setInitialPatch(const std::array<float, count>* patch) noexcept { initial = patch; }
         bool needsTempo() const noexcept { return read(rateSync) != 0; }
 
         void updateTargets(double bpm) noexcept
@@ -80,7 +82,11 @@ namespace parallax
         }
 
     private:
-        float read(Key key) const noexcept { return raw[key]->load(std::memory_order_relaxed); }
+        float read(Key key) const noexcept
+        {
+            return initial != nullptr ? (*initial)[key] : raw[key]->load(std::memory_order_relaxed);
+        }
+        const std::array<float, count>* initial = nullptr;
         float step(int index) noexcept { return ramps[static_cast<size_t>(index)].getNextValue(); }
         std::array<std::atomic<float>*, count> raw {};
         std::array<juce::SmoothedValue<float>, count + 3> ramps;

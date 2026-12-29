@@ -6,10 +6,11 @@
 #include "Presets/Bank.h"
 #include <limits>
 
-class ParallaxProcessor final : public juce::AudioProcessor
+class ParallaxProcessor final : public juce::AudioProcessor, private juce::AsyncUpdater
 {
 public:
     ParallaxProcessor();
+    ~ParallaxProcessor() override { cancelPendingUpdate(); }
 
     const juce::String getName() const override { return JucePlugin_Name; }
     bool acceptsMidi() const override { return false; }
@@ -52,8 +53,9 @@ public:
 
 private:
     void applyOpeningProgram();
+    void handleAsyncUpdate() override { applyOpeningProgram(); }
     std::atomic<int> openingProgram { -1 };
-    std::atomic<bool> activated { false };
+    std::atomic<bool> started { false };
     void render(juce::AudioBuffer<float>&, bool bypassed);
     parallax::PseudoStereo stereo;
     std::unique_ptr<parallax::MeterFeed> feed = std::make_unique<parallax::MeterFeed>();

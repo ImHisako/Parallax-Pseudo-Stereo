@@ -115,17 +115,25 @@ namespace
         original.getStateInformation(state);
 
         using Processor = juce::AudioProcessor;
+        for (const bool alreadyActive : { false, true })
         for (const bool session : { false, true })
         {
             Processor::setTypeOfNextNewPlugin(Processor::wrapperType_VST3);
             ParallaxProcessor reopened;
             Processor::setTypeOfNextNewPlugin(Processor::wrapperType_Undefined);
+            if (alreadyActive) reopened.prepareToPlay(48000, 128);
             reopened.setCurrentProgram(4);
             require(reopened.getCurrentProgram() == 4 && close(reopened.bank.capture()[p::width], 100),
                     "Valori di fabbrica inviati prima dello stato VST3");
             if (session)
                 reopened.setStateInformation(state.getData(), int(state.getSize()));
-            reopened.prepareToPlay(48000, 128);
+            if (! alreadyActive) reopened.prepareToPlay(48000, 128);
+            juce::MidiBuffer midi;
+            juce::AudioBuffer<float> block(2, 128);
+            block.clear();
+            reopened.processBlock(block, midi);
+            juce::MemoryBlock saved;
+            reopened.getStateInformation(saved);
             auto result = reopened.bank.capture();
             require(close(result[p::width], session ? 150.0f : 145.0f)
                     && close(result[p::motion], 48) && close(result[p::curve0], session ? -50.0f : 0.0f),

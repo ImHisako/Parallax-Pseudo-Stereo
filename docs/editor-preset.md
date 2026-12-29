@@ -19,7 +19,7 @@ L'editor vettoriale usa un rapporto fisso di 13:9, da 832 × 576 a 1664 × 1152 
 
 ## Scegliere il preset
 
-Alla prima apertura VST3 l'host può inviare il nome del programma di fabbrica prima dei parametri salvati nella sessione. Il processore conserva in sospeso quella selezione fino all'attivazione, all'apertura dell'editor o a una richiesta di salvataggio. Se nel frattempo arriva uno stato valido, i suoi valori hanno precedenza. Durante l'uso i cambi di programma sono immediati e i controlli mantengono le rispettive rampe.
+All'apertura del VST3 l'host può attivare il processore e indicare il programma di fabbrica prima di inviare lo stato completo della sessione. Fino al primo blocco la selezione iniziale viene confermata sul thread dell'interfaccia alla fine del ciclo di messaggi, oppure alla preparazione dell'audio, all'apertura dell'editor o al salvataggio. Uno stato valido ricevuto nel frattempo ha precedenza. Se arriva un blocco audio mentre la selezione è in sospeso, il motore legge i valori di fabbrica già in memoria. I cambi di programma durante l'uso sono immediati e i controlli mantengono le rispettive rampe.
 
 | Preset | Width | Bass Mono | Cosa ascoltare |
 | --- | ---: | ---: | --- |

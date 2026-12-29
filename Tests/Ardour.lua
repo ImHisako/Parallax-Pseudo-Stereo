@@ -30,6 +30,8 @@ do
     -- Cerca la porta pubblicata da VST3, senza assumere l'ordine del wrapper.
     local instance = inserted:to_plugininsert():plugin(0)
     local width = port(instance, "Width")
+    -- Lascia passare i primi blocchi del motore Dummy prima del gesto utente.
+    sleep(0.1)
     local pad = instance:preset_by_label("Synth Pad")
     assert(pad and pad.valid and instance:load_preset(pad), "Preset di fabbrica Synth Pad non richiamato")
     sleep(0.2)

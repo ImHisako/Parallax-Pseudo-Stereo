@@ -18,7 +18,6 @@ bool ParallaxProcessor::isBusesLayoutSupported(const BusesLayout& layout) const
 
 void ParallaxProcessor::prepareToPlay(double sampleRate, int)
 {
-    activated.store(true);
     applyOpeningProgram();
     smoothing.prepare(sampleRate);
     stereo.prepare(sampleRate);
@@ -44,6 +43,11 @@ void ParallaxProcessor::render(juce::AudioBuffer<float>& buffer, bool bypassed)
     if (frames == 0)
         return;
 
+    // Durante il primo giro del message loop si può ricevere un programma
+    // senza stato. Usarne subito la copia immutabile senza notifiche in audio.
+    started.store(true, std::memory_order_relaxed);
+    const int pending = openingProgram.load(std::memory_order_acquire);
+    smoothing.setInitialPatch(pending >= 0 ? &bank.factory(pending) : nullptr);
     double bpm = 0;
     if (smoothing.needsTempo())
         if (auto* playHead = getPlayHead())
@@ -84,20 +88,25 @@ void ParallaxProcessor::setCurrentProgram(int index)
     // Ardour può inviare il programma di fabbrica prima dello stato della
     // sessione. Notificarne subito i valori accoderebbe modifiche obsolete
     // nell'host, che le riapplicherebbe al primo blocco dopo il ripristino.
-    if (wrapperType == wrapperType_VST3 && ! activated.load())
+    if (wrapperType == wrapperType_VST3 && ! started.load())
     {
         openingProgram.store(index);
-        if (! activated.load()) return;
-        applyOpeningProgram();
+        // Anche setActive può precedere setState nella stessa chiamata
+        // di caricamento. Attendere il ritorno al loop del controller.
+        triggerAsyncUpdate();
         return;
     }
+    openingProgram.store(-1);
     bank.apply(bank.factory(index), false);
 }
 
 void ParallaxProcessor::applyOpeningProgram()
 {
-    if (const int pending = openingProgram.exchange(-1); pending >= 0)
+    if (int pending = openingProgram.load(); pending >= 0)
+    {
         bank.apply(bank.factory(pending), false);
+        openingProgram.compare_exchange_strong(pending, -1);
+    }
 }
 
 void ParallaxProcessor::getStateInformation(juce::MemoryBlock& data)
@@ -114,7 +123,7 @@ void ParallaxProcessor::setStateInformation(const void* data, int bytes)
 
 juce::AudioProcessorEditor* ParallaxProcessor::createEditor()
 {
-    activated.store(true);
+    started.store(true);
     applyOpeningProgram();
     return new ParallaxEditor(*this);
 }
