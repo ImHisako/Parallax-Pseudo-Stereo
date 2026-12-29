@@ -72,7 +72,7 @@ jobs:
             exit 1
           fi
 
-      - name: Test del processore, editor e pacchetti
+      - name: Test del processore, editor, pacchetti e DLL VST2 su Windows
         run: |
           test_command=(ctest --test-dir build -C "$CONFIG" --output-on-failure --no-tests=error --timeout 90)
           if [[ "$RUNNER_OS" == Linux ]]; then

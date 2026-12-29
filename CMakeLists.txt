@@ -58,6 +58,17 @@ add_custom_command(TARGET Parallax_Standalone POST_BUILD
     COMMAND "${CMAKE_COMMAND}" -E ${copy_app}
     VERBATIM)
 
+# I client esterni ai wrapper JUCE usano lo stesso processore già compilato.
+function(parallax_link_processor target)
+    target_link_libraries(${target} PRIVATE Parallax)
+    target_include_directories(${target} PRIVATE "$<TARGET_PROPERTY:Parallax,INCLUDE_DIRECTORIES>")
+    target_compile_definitions(${target} PRIVATE "$<TARGET_PROPERTY:Parallax,COMPILE_DEFINITIONS>")
+endfunction()
+
+if(WIN32 AND CMAKE_SIZEOF_VOID_P EQUAL 8)
+    add_subdirectory(Source/VST2)
+endif()
+
 if(BUILD_TESTING)
     add_subdirectory(Tests)
 endif()
