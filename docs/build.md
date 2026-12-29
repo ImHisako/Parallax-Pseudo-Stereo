@@ -4,7 +4,7 @@ Il [workflow di GitHub Actions](../.github/workflows/build.yml) parte a ogni pus
 
 | Runner | Configurazioni | Compilatore e formati |
 | --- | --- | --- |
-| windows-2025 | Debug, Release | Visual Studio 2022 x64, VST3 e Standalone |
+| windows-2025 | Debug, Release | Visual Studio x64, VST3 e Standalone |
 | macos-15 | Debug, Release | Xcode e Apple Clang su Apple Silicon, VST3, AU e Standalone |
 | macos-15-intel | Debug, Release | Xcode e Apple Clang su Intel, VST3, AU e Standalone |
 | ubuntu-24.04 | Release | Clang, integrazione VST3 con Ardour 8 e test Standalone |
@@ -13,10 +13,10 @@ CMake 3.22 o successivo acquisisce [JUCE 8](https://github.com/juce-framework/JU
 
 ## Riprodurre i comandi dei runner
 
-Su Windows, con gli strumenti C++ di Visual Studio 2022, configurare una volta e compilare le due varianti.
+Su Windows, con gli strumenti C++ di Visual Studio e una versione di CMake che li riconosca, configurare una volta e compilare le due varianti. CMake rileva la versione di Visual Studio presente sul runner.
 
 ```powershell
-cmake -S . -B build -G "Visual Studio 17 2022" -A x64 -DBUILD_TESTING=ON
+cmake -S . -B build -A x64 -DBUILD_TESTING=ON
 cmake --build build --config Debug --parallel 3
 ctest --test-dir build -C Debug --output-on-failure --no-tests=error
 cmake --build build --config Release --parallel 3

@@ -52,7 +52,7 @@ jobs:
         run: |
           cmake --version
           case "$RUNNER_OS" in
-            Windows) generator=(-G "Visual Studio 17 2022" -A x64) ;;
+            Windows) generator=(-A x64) ;;
             macOS)
               xcodebuild -version
               xcrun clang++ --version
@@ -63,7 +63,10 @@ jobs:
               generator=(-G "Unix Makefiles")
               ;;
           esac
-          cmake -S . -B build "${generator[@]}" -DCMAKE_BUILD_TYPE="$CONFIG" -DBUILD_TESTING=ON
+          if ! cmake -S . -B build "${generator[@]}" -DCMAKE_BUILD_TYPE="$CONFIG" -DBUILD_TESTING=ON 2>&1 | tee configure.log; then
+            tail -20 configure.log | while IFS= read -r line; do echo "::error::$line"; done
+            exit 1
+          fi
 
       - name: Compila plugin, Standalone e test
         run: |
@@ -77,9 +80,11 @@ jobs:
         run: |
           test_command=(ctest --test-dir build -C "$CONFIG" --output-on-failure --no-tests=error --timeout 90)
           if [[ "$RUNNER_OS" == Linux ]]; then
-            xvfb-run -a "${test_command[@]}"
-          else
-            "${test_command[@]}"
+            test_command=(xvfb-run -a "${test_command[@]}")
+          fi
+          if ! "${test_command[@]}" 2>&1 | tee build/tests.log; then
+            tail -25 build/tests.log | while IFS= read -r line; do echo "::error::$line"; done
+            exit 1
           fi
 
       - name: Apri il VST3 sul master di Ardour
@@ -88,11 +93,14 @@ jobs:
           mkdir -p "$HOME/.vst3"
           cp -R "build/stage/$CONFIG/VST3/Parallax.vst3" "$HOME/.vst3/"
           scanner=$(find /usr/lib -name ardour-vst3-scanner -print -quit)
-          test -x "$scanner"
+          test -x "$scanner" || { echo "::error::Scanner VST3 di Ardour assente"; exit 1; }
           export LD_LIBRARY_PATH="/usr/lib/ardour8:${LD_LIBRARY_PATH:-}"
           xvfb-run -a "$scanner" -f -v "$HOME/.vst3/Parallax.vst3"
-          xvfb-run -a ardour8-lua Tests/Ardour.lua 2>&1 | tee build/ardour.log
-          grep -q PARALLAX_ARDOUR_OK build/ardour.log
+          if ! xvfb-run -a ardour8-lua Tests/Ardour.lua 2>&1 | tee build/ardour.log ||
+             ! grep -q PARALLAX_ARDOUR_OK build/ardour.log; then
+            tail -15 build/ardour.log | while IFS= read -r line; do echo "::error::$line"; done
+            exit 1
+          fi
 
       - name: Archivia i pacchetti
         if: runner.os != 'Linux'
