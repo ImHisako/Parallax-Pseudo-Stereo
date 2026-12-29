@@ -1,4 +1,5 @@
 #include "Source/PluginProcessor.h"
+#include "GUI/PluginEditor.h"
 #include <vst.h>
 #include <algorithm>
 #include <cmath>
@@ -217,6 +218,8 @@ namespace
                         if (! self->editor)
                         {
                             self->editor.reset(self->processor.createEditor());
+                            if (auto* panel = dynamic_cast<ParallaxEditor*>(self->editor.get()))
+                                panel->enableVoicemeeter();
                             self->editor->addComponentListener(self);
                         }
                         if (opcode == VST_EFFECT_OPCODE_WINDOW_GETRECT)

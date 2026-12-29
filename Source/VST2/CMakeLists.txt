@@ -9,12 +9,18 @@ file(DOWNLOAD "${api_url}/LICENSE" "${api_dir}/LICENSE-Xaymar.txt"
     EXPECTED_HASH SHA256=d7e0e8225d97d6c46a5048daef5f471cbda3ce3e8cc44d2da8ef6a833aed4bc5
     TLS_VERIFY ON)
 
-add_library(Parallax_VST2 MODULE Vst2Plugin.cpp)
+add_executable(ParallaxVmProfiles WriteVoicemeeterProfiles.cpp Voicemeeter.h)
+parallax_link_processor(ParallaxVmProfiles)
+add_library(Parallax_VST2 MODULE Vst2Plugin.cpp Voicemeeter.h)
+add_dependencies(Parallax_VST2 ParallaxVmProfiles)
 set_target_properties(Parallax_VST2 PROPERTIES PREFIX "" OUTPUT_NAME "Parallax")
 target_include_directories(Parallax_VST2 PRIVATE "${api_dir}")
 parallax_link_processor(Parallax_VST2)
 add_custom_command(TARGET Parallax_VST2 POST_BUILD
-    COMMAND "${CMAKE_COMMAND}" -E make_directory "${stage}/VST2"
+    COMMAND "${CMAKE_COMMAND}" -E make_directory "${stage}/VST2/Voicemeeter"
     COMMAND "${CMAKE_COMMAND}" -E copy_if_different
         "$<TARGET_FILE:Parallax_VST2>" "${api_dir}/LICENSE-Xaymar.txt" "${stage}/VST2/"
+    COMMAND "${CMAKE_COMMAND}" -E copy_if_different
+        "${PROJECT_SOURCE_DIR}/docs/voicemeeter.md" "${stage}/VST2/Voicemeeter/README.md"
+    COMMAND "${CMAKE_COMMAND}" -E chdir "${stage}/VST2/Voicemeeter" "$<TARGET_FILE:ParallaxVmProfiles>"
     VERBATIM)

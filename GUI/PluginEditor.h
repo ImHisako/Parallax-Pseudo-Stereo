@@ -9,6 +9,7 @@ class ParallaxEditor final : public juce::AudioProcessorEditor, private juce::Ti
 {
 public:
     explicit ParallaxEditor(ParallaxProcessor&);
+    void enableVoicemeeter();
     ~ParallaxEditor() override;
     void paint(juce::Graphics&) override;
     void resized() override;
@@ -26,6 +27,7 @@ private:
     ParallaxDrawPad pad;
     ParallaxMeters meters;
     juce::ComboBox presets;
+    juce::TextButton voicemeeter { "Voicemeeter" };
     juce::TextButton open { "Apri" }, save { "Salva" }, a { "A" }, b { "B" }, copy { "A > B" },
                      undo { "Annulla" }, redo { "Ripeti" }, learn { "Acquisisci riferimento" };
     juce::Label status;

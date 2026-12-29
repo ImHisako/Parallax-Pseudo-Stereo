@@ -1,5 +1,7 @@
 # Parallax Mic e Full Auto Pan
 
+**Voicemeeter Banana** · Se usi già B1 o B2, puoi [caricare la sola DLL in Equalizer APO](https://github.com/ImHisako/Parallax-Pseudo-Stereo/blob/codex/parallax-mic/docs/voicemeeter.md). La guida e i profili sono inclusi nella cartella `VST2/Voicemeeter` della build Windows. Per quel percorso puoi lasciare chiusa Parallax Mic.
+
 Parallax Mic può inviare la voce a **VB-CABLE** oppure al driver sperimentale Parallax. Scegli il driver a microfono fermo. In entrambi i casi puoi elaborare la voce direttamente in Parallax Mic o scegliere Bridge per controllare gli effetti dal plugin VST2.
 
 | Driver | Uscita di Parallax Mic e dispositivo per Equalizer APO | Ingresso di Discord |

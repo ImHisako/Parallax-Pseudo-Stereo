@@ -136,7 +136,7 @@ jobs:
           done
           bridge_tests=(microphone_routing microphone_bridge realtime)
           if [[ "$RUNNER_OS" == Windows ]]; then
-            bridge_tests+=(microphone_ui bridge_vst2)
+            bridge_tests+=(microphone_ui bridge_vst2 voicemeeter_vst2)
           fi
           for test in "${bridge_tests[@]}"; do
             if ! grep -Eq ": $test [ .]+Passed" build/tests.log; then
@@ -252,6 +252,15 @@ jobs:
           line=$(grep PARALLAX_LOAD_OK build/session.log | tail -1)
           echo "::notice title=Sessione Ardour::$line"
           echo "    $line" >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Pubblica la DLL con i profili per Voicemeeter Banana
+        if: runner.os == 'Windows' && matrix.config == 'Release'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: Parallax-Voicemeeter-Banana-x64
+          path: build/stage/Release/VST2/
+          if-no-files-found: error
+          retention-days: 14
 
       - name: Pubblica i binari di prova
         if: runner.os == 'Windows'

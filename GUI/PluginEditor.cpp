@@ -1,5 +1,6 @@
 #include "PluginEditor.h"
 #include "Source/PluginProcessor.h"
+#include "Source/VST2/Voicemeeter.h"
 
 namespace p = parallax;
 namespace u = parallax::ui;
@@ -124,6 +125,45 @@ ParallaxEditor::ParallaxEditor(ParallaxProcessor& owner)
 }
 
 ParallaxEditor::~ParallaxEditor() { stopTimer(); }
+
+void ParallaxEditor::enableVoicemeeter()
+{
+    voicemeeter.setComponentID("voicemeeter");
+    voicemeeter.setTitle("Voicemeeter Banana B1 e B2");
+    voicemeeter.setTooltip("Copia il filtro per Equalizer APO con le regolazioni attuali. Incollalo nella configurazione del bus.");
+    voicemeeter.setExplicitFocusOrder(++focusOrder);
+    voicemeeter.setWantsKeyboardFocus(true);
+    voicemeeter.setHasFocusOutline(true);
+    styleButton(voicemeeter);
+    voicemeeter.setColour(juce::TextButton::textColourOffId, u::mint);
+    voicemeeter.onClick = [this]
+    {
+        juce::PopupMenu menu;
+        menu.addItem(1, "Imposta Full Auto Pan per voce");
+        menu.addSeparator();
+        menu.addSectionHeader("Equalizer APO / Impostazioni attuali");
+        menu.addItem(2, "Copia filtro per Out B1");
+        menu.addItem(3, "Copia filtro per Out B2");
+        menu.showMenuAsync(juce::PopupMenu::Options().withTargetComponent(voicemeeter),
+            [safe = juce::Component::SafePointer<ParallaxEditor>(this)](int id)
+            {
+                if (! safe || id == 0) return;
+                namespace vm = parallax::voicemeeter;
+                if (id == 1)
+                {
+                    safe->edits.apply(vm::voice(safe->plugin.bank));
+                    safe->refresh();
+                    safe->status.setText("Full Auto Pan / 0,25 Hz / -6,1 dB", juce::dontSendNotification);
+                    return;
+                }
+                const auto bus = id == 2 ? vm::Bus::b1 : vm::Bus::b2;
+                juce::SystemClipboard::copyTextToClipboard(vm::filter(bus, safe->plugin));
+                safe->status.setText(id == 2 ? "Filtro B1 copiato" : "Filtro B2 copiato", juce::dontSendNotification);
+            });
+    };
+    addAndMakeVisible(voicemeeter);
+    resized();
+}
 
 void ParallaxEditor::addParameter(p::Key key)
 {
@@ -287,6 +327,7 @@ void ParallaxEditor::resized()
     place(copy, 615, 19, 64, 34);
     place(undo, 702, 19, 80, 34);
     place(redo, 789, 19, 73, 34);
+    if (voicemeeter.isVisible()) place(voicemeeter, 878, 19, 146, 34);
     place(meters, 16, 73, 1008, 184);
     for (const auto& row : rows)
     {

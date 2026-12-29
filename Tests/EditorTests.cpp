@@ -198,12 +198,15 @@ namespace
         instance.prepareToPlay(48000, 512);
         ParallaxEditor editor(instance);
         require(editor.isResizable(), "Editor fisso");
+        require(! editor.findChildWithID("voicemeeter"), "Menu VST2 negli altri formati");
+        editor.enableVoicemeeter();
         auto get = [&](const char* id)
         {
             auto* control = editor.findChildWithID(id);
             require(control && control->getTitle().isNotEmpty(), id);
             return control;
         };
+        require(get("voicemeeter")->isVisible(), "Menu Voicemeeter assente");
         auto click = [&](const char* id)
         {
             auto* button = dynamic_cast<juce::TextButton*>(get(id));

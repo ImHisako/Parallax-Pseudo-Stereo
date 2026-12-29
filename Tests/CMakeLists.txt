@@ -81,4 +81,6 @@ if(TARGET Parallax_VST2)
         "${CMAKE_CURRENT_SOURCE_DIR}/Vst2Host.py" "${stage}/VST2/Parallax.dll")
     add_test(NAME bridge_vst2 COMMAND "${Python3_EXECUTABLE}"
         "${CMAKE_CURRENT_SOURCE_DIR}/Vst2Host.py" "${stage}/VST2/Parallax.dll" "$<TARGET_FILE:ParallaxMicTests>")
+    add_test(NAME voicemeeter_vst2 COMMAND "${Python3_EXECUTABLE}" -B
+        "${CMAKE_CURRENT_SOURCE_DIR}/VoicemeeterHost.py" "${stage}/VST2")
 endif()
