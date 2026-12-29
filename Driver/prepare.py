@@ -151,4 +151,15 @@ inf = inf.replace("HKR,EP\\0,%PKEY_AudioEndpoint_Association%,,%KSNODETYPE_ANY%"
                   "HKR,EP\\0,%NeverDefault%,0x00010001,0x00000307")
 inf = inf.replace("[Strings]", '[Strings]\nNeverDefault="{F3E80BEF-1723-4FF2-BCC4-7F83DC5E46D4},3"')
 assert "ROOT\\ParallaxMic" in inf and inf.count("%NeverDefault%") == 2 and "TODO-" not in inf
+if sys.argv[2:] == ["--temporary"]:
+    # ID PnP e servizio distinti. Windows associa l'INF al nodo software
+    # richiesto dalla sessione, senza aggiornare un eventuale dispositivo ROOT.
+    inf = inf.replace(r"ROOT\ParallaxMic", r"Parallax\StereoMicDev")
+    inf = inf.replace("AddService=ParallaxMic,", "AddService=ParallaxMicDev,")
+    inf = inf.replace("KmdfService = ParallaxMic,", "KmdfService = ParallaxMicDev,")
+    if (r"ROOT\ParallaxMic" in inf or inf.count(r"Parallax\StereoMicDev") != 1
+            or inf.count("ParallaxMicDev,") != 2 or "StartType=3" not in inf):
+        raise ValueError("Configurazione temporanea del driver incoerente")
+elif sys.argv[2:]:
+    raise ValueError("Opzione di preparazione sconosciuta")
 (source / "ParallaxMic.inf").write_text(inf, encoding="utf-16", newline="\r\n")

@@ -1,10 +1,14 @@
 # Parallax Mic e Full Auto Pan
 
-**Disponibilità** · Il controllo Full Auto Pan è incluso in VST2, VST3, Standalone e Parallax Mic. Per vedere un nuovo ingresso in Windows serve anche il driver Parallax Stereo Mic. L'archivio di sviluppo `UNSIGNED` non ha la firma Microsoft richiesta per la distribuzione. Non installarlo sul PC d'uso quotidiano. La validazione del flusso su hardware e in chiamata è ancora da effettuare.
+**Disponibilità** · Il controllo Full Auto Pan è incluso in VST2, VST3, Standalone e Parallax Mic. Per vedere un nuovo ingresso in Windows serve anche il driver Parallax Stereo Mic. L'archivio `TEMPORARY-UNSIGNED` permette una prova in un ambiente Windows di sviluppo che ammetta già driver senza firma. Non installarlo sul PC d'uso quotidiano. La validazione del flusso su hardware e in chiamata è ancora da effettuare.
+
+## Sessione temporanea
+
+In laboratorio estrai tutto l'archivio del driver. Avvia `ParallaxMicDev.exe`, leggi la conferma e attendi l'avvio del dispositivo. Se Windows lo rifiuta, la sessione si ferma. Lascia aperta la finestra durante l'uso. Al termine ferma il microfono, chiudi le app audio e premi **OK** nella finestra della sessione. Controlla il messaggio di rimozione. In caso di interruzione possono rimanere residui nel Driver Store da rimuovere con `ParallaxRemoveMic.exe`. Il programma non cambia le protezioni di Windows. Le istruzioni complete sono nel README allegato al driver.
 
 ## Voce su Discord
 
-Con il driver firmato installato su Windows x64, il percorso è Razer Seiren V2 Pro → Parallax Mic → Parallax Send → Parallax Stereo Mic → client Discord con trasmissione stereo. Non servono cavi audio virtuali di terzi, DAW o Equalizer APO. Il plugin VST da solo elabora i canali forniti dal suo host e non crea dispositivi di Windows.
+Con il dispositivo Parallax attivo su Windows x64, il percorso è Razer Seiren V2 Pro → Parallax Mic → Parallax Send → Parallax Stereo Mic → client Discord con trasmissione stereo. Non servono cavi audio virtuali di terzi, DAW o Equalizer APO. Il plugin VST da solo elabora i canali forniti dal suo host e non crea dispositivi di Windows.
 
 1. Apri `Mic/ParallaxMic.exe`. Scegli il microfono fisico, con ingresso a 48 kHz. L'app legge il primo canale. Controlla la destinazione prima di avviare. Se il driver manca o le uscite Parallax sono ambigue, il pulsante rimane disattivato. Dopo aver sistemato i dispositivi premi **Aggiorna**.
 2. Premi **Avvia microfono**. Prima di aprire il flusso Parallax controlla anche il [nome dell'adattatore Windows](https://learn.microsoft.com/en-us/windows/win32/coreaudio/pkey-deviceinterface-friendlyname) associato all'uscita. L'app resta in esecuzione anche se ridotta a icona. Premi **Ferma microfono** o chiudi la finestra per interrompere la cattura. L'app non si avvia in ascolto e non salva l'audio.

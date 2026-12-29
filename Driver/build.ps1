@@ -1,9 +1,11 @@
 # Richiede PowerShell 7, Python 3.12 e Visual Studio con MSVC x64 e SDK 26100.
 # Produce un pacchetto di sviluppo. Non firma e non installa il driver.
+param([switch]$Temporary)
 $ErrorActionPreference = 'Stop'
 $ProgressPreference = 'SilentlyContinue'
 $base = (New-Item -ItemType Directory -Force (Join-Path $PSScriptRoot '..\build\mic')).FullName
-$stage = (New-Item -ItemType Directory -Force "$base\unsigned").FullName
+$outDir = if ($Temporary) { 'temporary-unsigned' } else { 'unsigned' }
+$stage = (New-Item -ItemType Directory -Force "$base\$outDir").FullName
 $version = '10.0.26100.0'
 $rev = 'bc620750290b6bd463a8168ade5e54255ab9cac7'
 $wdk = "$base\wdk\c"
@@ -37,7 +39,9 @@ New-Item -ItemType Directory -Force "$base\wdk" | Out-Null
 Invoke-DriverTool tar @('-xf', "$base\wdk.zip", '-C', "$base\wdk")
 Invoke-DriverTool tar @('-xf', "$base\sample.tar.gz", '-C', $base, '--strip-components', '3', "Windows-driver-samples-$rev/audio/simpleaudiosample/Source")
 Invoke-DriverTool tar @('-xf', "$base\sample.tar.gz", '-C', $base, '--strip-components', '1', "Windows-driver-samples-$rev/LICENSE")
-Invoke-DriverTool python @("$PSScriptRoot\prepare.py", $src)
+$prepare = @("$PSScriptRoot\prepare.py", $src)
+if ($Temporary) { $prepare += '--temporary' }
+Invoke-DriverTool python $prepare
 
 $vswhere = Join-Path ([Environment]::GetFolderPath('ProgramFilesX86')) 'Microsoft Visual Studio\Installer\vswhere.exe'
 $vs = & $vswhere -latest -products '*' -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 -property installationPath
@@ -83,6 +87,7 @@ try {
     Copy-Item -LiteralPath "$base\ParallaxRemoveMic.exe" -Destination $stage
     Copy-Item -LiteralPath "$base\LICENSE" -Destination "$stage\LICENSE-Microsoft.txt"
     Copy-Item -LiteralPath "$PSScriptRoot\README.md" -Destination $stage
-    Write-Host '::notice title=Parallax Stereo Mic::Pacchetto WaveRT x64 verificato con InfVerif e Inf2Cat. Firma Microsoft ancora necessaria.'
+    if ($Temporary) { & "$PSScriptRoot\temporary.ps1" -Base $base -Stage $stage }
+    Write-Host '::notice title=Parallax Stereo Mic::Pacchetto WaveRT x64 verificato con InfVerif e Inf2Cat.'
 }
 finally { Pop-Location }

@@ -151,7 +151,7 @@ namespace
             if (message.isEmpty())
             {
                 if (running) message = "Invio attivo a " + output + "    /    48 kHz stereo    /    In Discord scegli Parallax Stereo Mic";
-                else if (output.isEmpty()) message = "Nessuna uscita Parallax univoca. Serve il driver firmato Parallax Stereo Mic. Poi premi Aggiorna.";
+                else if (output.isEmpty()) message = "Serve una sola uscita Parallax attiva. Controlla il dispositivo e premi Aggiorna.";
                 else if (! input.getSelectedId()) message = "Seleziona un ingresso fisico a 48 kHz.";
                 else message = "Microfono spento    /    Destinazione stereo    " + output;
             }
