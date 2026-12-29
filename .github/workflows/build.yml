@@ -45,7 +45,7 @@ jobs:
         run: |
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends \
-            ardour xvfb xauth clang libasound2-dev libx11-dev libxext-dev \
+            ardour xvfb xauth x11-utils openbox clang libasound2-dev libx11-dev libxext-dev \
             libxrandr-dev libxinerama-dev libxcursor-dev libxcomposite-dev \
             libfreetype-dev libfontconfig1-dev libgl1-mesa-dev
 
@@ -76,7 +76,21 @@ jobs:
         run: |
           test_command=(ctest --test-dir build -C "$CONFIG" --output-on-failure --no-tests=error --timeout 90)
           if [[ "$RUNNER_OS" == Linux ]]; then
-            test_command=(xvfb-run -a -s "-screen 0 3840x2160x24 -dpi 192" "${test_command[@]}")
+            # JUCE usa WM_PROTOCOLS nella creazione della finestra nativa.
+            # Aspetta che il window manager abbia inizializzato il server X.
+            test_command=(xvfb-run -a -s "-screen 0 3840x2160x24 -dpi 192" bash -c '
+              openbox --sm-disable >build/openbox.log 2>&1 &
+              for i in {1..100}; do
+                if xprop -root _NET_SUPPORTING_WM_CHECK | grep -q "window id" &&
+                   xlsatoms | grep -E "[[:space:]]WM_PROTOCOLS$" >/dev/null; then
+                  exec "$@"
+                fi
+                sleep 0.1
+              done
+              cat build/openbox.log
+              echo "Gestore delle finestre X11 non disponibile"
+              exit 1
+            ' parallax-display "${test_command[@]}")
           fi
           if ! "${test_command[@]}" 2>&1 | tee build/tests.log; then
             grep -vE 'Passed|Start [0-9]|Test project|Internal ctest|^$' build/tests.log |
