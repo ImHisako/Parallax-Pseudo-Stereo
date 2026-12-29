@@ -1,0 +1,63 @@
+cmake_minimum_required(VERSION 3.22)
+if(POLICY CMP0135)
+    cmake_policy(SET CMP0135 NEW)
+endif()
+
+project(Parallax VERSION 0.1.0 LANGUAGES C CXX)
+
+include(CTest)
+include(FetchContent)
+# JUCE 8.0.18-security
+FetchContent_Declare(JUCE
+    URL https://codeload.github.com/juce-framework/JUCE/tar.gz/e929d107f59a7d14d826236bbe66fcc4ee46fdc8
+    URL_HASH SHA256=80de37d536220c7aefa9fc511d4a506dcf2bafc621ee7c0d7410ddd3ac7998db)
+FetchContent_MakeAvailable(JUCE)
+
+# La copia resta nella build, senza modificare le cartelle dei plugin dell'utente.
+set(stage "${CMAKE_BINARY_DIR}/stage/$<CONFIG>")
+juce_add_plugin(Parallax
+    COMPANY_NAME "ImHisako"
+    BUNDLE_ID com.imhisako.parallax
+    PLUGIN_MANUFACTURER_CODE Hsak
+    PLUGIN_CODE Prlx
+    PRODUCT_NAME "Parallax"
+    FORMATS VST3 AU Standalone
+    IS_SYNTH FALSE
+    NEEDS_MIDI_INPUT FALSE
+    NEEDS_MIDI_OUTPUT FALSE
+    IS_MIDI_EFFECT FALSE
+    MICROPHONE_PERMISSION_ENABLED TRUE
+    MICROPHONE_PERMISSION_TEXT "Parallax usa il microfono per il monitoraggio in tempo reale."
+    COPY_PLUGIN_AFTER_BUILD TRUE
+    VST3_COPY_DIR "${stage}/VST3"
+    AU_COPY_DIR "${stage}/AU")
+
+target_sources(Parallax PRIVATE
+    Source/PluginProcessor.cpp
+    Source/PluginProcessor.h
+    GUI/PluginEditor.cpp
+    GUI/PluginEditor.h)
+target_include_directories(Parallax PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}")
+target_compile_features(Parallax PUBLIC cxx_std_17)
+target_compile_definitions(Parallax PUBLIC
+    JUCE_WEB_BROWSER=0
+    JUCE_USE_CURL=0
+    JUCE_VST3_CAN_REPLACE_VST2=0)
+target_link_libraries(Parallax PRIVATE juce::juce_audio_utils
+    PUBLIC juce::juce_recommended_config_flags)
+
+# JUCE copia i plugin, mentre Standalone è un'applicazione.
+if(APPLE)
+    set(app "$<TARGET_BUNDLE_DIR:Parallax_Standalone>")
+    set(copy_app copy_directory "${app}" "${stage}/Standalone/Parallax.app")
+else()
+    set(copy_app copy "$<TARGET_FILE:Parallax_Standalone>" "${stage}/Standalone/")
+endif()
+add_custom_command(TARGET Parallax_Standalone POST_BUILD
+    COMMAND "${CMAKE_COMMAND}" -E make_directory "${stage}/Standalone"
+    COMMAND "${CMAKE_COMMAND}" -E ${copy_app}
+    VERBATIM)
+
+if(BUILD_TESTING)
+    add_subdirectory(Tests)
+endif()

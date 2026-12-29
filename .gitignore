@@ -42,6 +42,12 @@
 [Bb]uild/
 [Bb]uild-*/
 cmake-build-*/
+_deps/
+*_artefacts/
+*.vst3
+*.component
+.vs/
+CMakeUserPresets.json
 
 # CMake generated files
 CMakeFiles/

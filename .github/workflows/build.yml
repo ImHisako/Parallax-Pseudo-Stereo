@@ -1,0 +1,108 @@
+name: Parallax - build e test
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    name: ${{ matrix.os }} / ${{ matrix.config }}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-2025, macos-15, macos-15-intel]
+        config: [Debug, Release]
+        include:
+          - os: ubuntu-24.04
+            config: Release
+
+    defaults:
+      run:
+        shell: bash
+    env:
+      CONFIG: ${{ matrix.config }}
+      CMAKE_BUILD_PARALLEL_LEVEL: 3
+      PACKAGE: Parallax-${{ matrix.os }}-${{ matrix.config }}
+
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          persist-credentials: false
+
+      - name: Dipendenze JUCE e Ardour
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            ardour xvfb xauth clang libasound2-dev libx11-dev libxext-dev \
+            libxrandr-dev libxinerama-dev libxcursor-dev libxcomposite-dev \
+            libfreetype-dev libfontconfig1-dev libgl1-mesa-dev
+
+      - name: Configura CMake e scarica JUCE
+        run: |
+          cmake --version
+          case "$RUNNER_OS" in
+            Windows) generator=(-G "Visual Studio 17 2022" -A x64) ;;
+            macOS)
+              xcodebuild -version
+              xcrun clang++ --version
+              generator=(-G "Unix Makefiles")
+              ;;
+            Linux)
+              export CC=clang CXX=clang++
+              generator=(-G "Unix Makefiles")
+              ;;
+          esac
+          cmake -S . -B build "${generator[@]}" -DCMAKE_BUILD_TYPE="$CONFIG" -DBUILD_TESTING=ON
+
+      - name: Compila plugin, Standalone e test
+        run: |
+          if ! cmake --build build --config "$CONFIG" 2>&1 | tee build/compile.log; then
+            grep -iE 'error( |:)|undefined reference|unresolved external' build/compile.log | head -10 |
+              while IFS= read -r line; do echo "::error::$line"; done
+            exit 1
+          fi
+
+      - name: Test del processore, editor e pacchetti
+        run: |
+          test_command=(ctest --test-dir build -C "$CONFIG" --output-on-failure --no-tests=error --timeout 90)
+          if [[ "$RUNNER_OS" == Linux ]]; then
+            xvfb-run -a "${test_command[@]}"
+          else
+            "${test_command[@]}"
+          fi
+
+      - name: Apri il VST3 sul master di Ardour
+        if: runner.os == 'Linux'
+        run: |
+          mkdir -p "$HOME/.vst3"
+          cp -R "build/stage/$CONFIG/VST3/Parallax.vst3" "$HOME/.vst3/"
+          scanner=$(find /usr/lib -name ardour-vst3-scanner -print -quit)
+          test -x "$scanner"
+          export LD_LIBRARY_PATH="/usr/lib/ardour8:${LD_LIBRARY_PATH:-}"
+          xvfb-run -a "$scanner" -f -v "$HOME/.vst3/Parallax.vst3"
+          xvfb-run -a ardour8-lua Tests/Ardour.lua 2>&1 | tee build/ardour.log
+          grep -q PARALLAX_ARDOUR_OK build/ardour.log
+
+      - name: Archivia i pacchetti
+        if: runner.os != 'Linux'
+        run: tar -czf "$PACKAGE.tar.gz" -C "build/stage/$CONFIG" .
+
+      - name: Pubblica i binari di prova
+        if: runner.os != 'Linux'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: ${{ env.PACKAGE }}
+          path: ${{ env.PACKAGE }}.tar.gz
+          if-no-files-found: error
+          retention-days: 14
