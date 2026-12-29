@@ -112,7 +112,10 @@ jobs:
              ! grep -q PARALLAX_AUTOMATION_OK build/ardour.log ||
              ! grep -q PARALLAX_SESSION_OK build/ardour.log ||
              ! grep -q PARALLAX_ARDOUR_OK build/ardour.log; then
-            tail -15 build/ardour.log | while IFS= read -r line; do echo "::error::$line"; done
+            # GitHub espone al massimo dieci annotazioni di errore per step.
+            grep -E 'PARALLAX_|[Ee]rror|Tests/Ardour.lua|assertion|failed|Segmentation|Aborted' build/ardour.log |
+              tail -9 | while IFS= read -r line; do echo "::error::$line"; done
+            echo "::error::Ultimo messaggio: $(tail -1 build/ardour.log)"
             exit 1
           fi
 

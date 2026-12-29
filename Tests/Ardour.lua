@@ -9,7 +9,13 @@ local function port(instance, name)
     error(name .. " non esposto dal VST3")
 end
 
-local low, high, width_value, node_value
+local low, high, width_value, node_value, expected_motion
+local function report(instance, stage)
+    print("PARALLAX_VALUES", stage, "Width", instance:get_parameter(port(instance, "Width")), width_value,
+          "Motion", instance:get_parameter(port(instance, "Motion")), expected_motion, "Curve 1",
+          instance:get_parameter(port(instance, "Curve 1")), node_value)
+    if io and io.stdout then io.stdout:flush() end
+end
 assert(create_session(session_dir, "ParallaxSession", 48000), "Creazione sessione fallita")
 do
     local master = Session:master_out()
@@ -28,7 +34,7 @@ do
     assert(pad and pad.valid and instance:load_preset(pad), "Preset di fabbrica Synth Pad non richiamato")
     sleep(0.2)
     local _, _, motion_range = ARDOUR.LuaAPI.plugin_automation(inserted, port(instance, "Motion"))
-    local expected_motion = motion_range.lower + (motion_range.upper - motion_range.lower) * 0.48
+    expected_motion = motion_range.lower + (motion_range.upper - motion_range.lower) * 0.48
     print("Synth Pad Motion", instance:get_parameter(port(instance, "Motion")), "atteso", expected_motion)
     assert(math.abs(instance:get_parameter(port(instance, "Motion")) - expected_motion) < 0.001,
            "Il preset Synth Pad non ha aggiornato Motion")
@@ -80,6 +86,7 @@ do
         sleep(0.01)
     end
     assert(not Session:transport_rolling(), "Trasporto ancora in movimento")
+    report(instance, "prima del salvataggio")
     assert(Session:save_state("", false, false, false, false, false) == 0, "Sessione non salvata")
 end
 collectgarbage()
@@ -90,10 +97,12 @@ do
     local inserted = Session:master_out():nth_plugin(0)
     assert(not inserted:isnil() and inserted:name() == "Parallax", "VST3 non ripristinato")
     local instance = inserted:to_plugininsert():plugin(0)
+    report(instance, "riapertura")
+    sleep(0.2)
+    report(instance, "dopo ripresa audio")
     local width = instance:get_parameter(port(instance, "Width"))
     local motion = port(instance, "Motion")
-    local _, _, range = ARDOUR.LuaAPI.plugin_automation(inserted, motion)
-    assert(math.abs(instance:get_parameter(motion) - range.lower - 0.48 * (range.upper - range.lower)) < 0.001,
+    assert(math.abs(instance:get_parameter(motion) - expected_motion) < 0.001,
            "Il richiamo di Synth Pad non e' sopravvissuto alla riapertura")
     assert(math.abs(width - width_value) < 0.001, "Width non ripristinato")
     assert(math.abs(instance:get_parameter(port(instance, "Curve 1")) - node_value) < 0.001,
