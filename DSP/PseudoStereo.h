@@ -206,13 +206,23 @@ namespace parallax
                 wetL = (1 - wet) * l + voice * (1 - position) + (1 - fullPan) * spreadOnly;
                 wetR = (1 - wet) * r + voice * (1 + position) - (1 - fullPan) * spreadOnly;
             }
+            // Posizione fissa per ingressi mono/stereo, anche a Mix zero.
+            // La legge lineare conserva il Mid e azzera il lato opposto agli
+            // estremi. Tenere attivo il motore permette il rientro senza salti.
+            const float fixed = field == nullptr ? c.fixedPan : 0.0f;
+            if (fixed > 0)
+            {
+                const float voice = mid * c.gain * fixed;
+                wetL = (1 - fixed) * wetL + voice * (1 - c.voicePan);
+                wetR = (1 - fixed) * wetR + voice * (1 + c.voicePan);
+            }
             const float peak = std::max(std::abs(wetL), std::abs(wetR));
             outputTrim = recover(outputTrim, peak > 1.0f ? 1.0f / peak : 1.0f);
             const Stereo out { std::clamp(wetL * outputTrim, -1.0f, 1.0f),
                                std::clamp(wetR * outputTrim, -1.0f, 1.0f) };
 
             scene = out;
-            adaptation.observe(out, ! bypassed && fullPan < 1 && c.width * c.mix > 0.0001f, c.monoSafe);
+            adaptation.observe(out, ! bypassed && fixed < 1 && fullPan < 1 && c.width * c.mix > 0.0001f, c.monoSafe);
 
             if (! bypassed && bypass == 0 && c.monoCheck == 0)
                 return out;

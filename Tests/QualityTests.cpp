@@ -30,7 +30,7 @@ namespace
         "curve2", "curve3", "curve4", "curve5", "curve6", "curve7", "autoMode",
         "referenceMatch", "referenceDb", "fullAutoPan", "panDepth", "panReverse",
         "spatialMode", "azimuth", "elevation", "neuralStereo", "artifactGuard", "liveMode",
-        "referenceTilt", "lfeSend"
+        "referenceTilt", "lfeSend", "fixedPan", "voicePan"
     };
     static_assert(std::size(ids) == p::count);
 
@@ -89,7 +89,7 @@ namespace
         juce::MemoryBlock state;
         plugin.getStateInformation(state);
         const auto xml = juce::AudioProcessor::getXmlFromBinary(state.getData(), int(state.getSize()));
-        require(xml && xml->hasTagName("ParallaxState") && xml->getIntAttribute("version") == 6,
+        require(xml && xml->hasTagName("ParallaxState") && xml->getIntAttribute("version") == 7,
                 "Schema dello stato cambiato");
         reopened.setStateInformation(state.getData(), int(state.getSize()));
         const auto patch = reopened.bank.capture();
@@ -162,6 +162,81 @@ namespace
         }
     }
 
+    void voicePosition()
+    {
+        for (int rate : { 44100, 48000, 96000 })
+        for (int channels : { 1, 2 })
+        {
+            ParallaxProcessor plugin;
+            auto patch = plugin.bank.capture();
+            patch[p::fixedPan] = patch[p::fullAutoPan] = 1;
+            patch[p::voicePan] = -100;
+            patch[p::motion] = 100;
+            patch[p::width] = 200;
+            plugin.bank.apply(patch, false);
+            configure(plugin, channels, rate, 128);
+            juce::MidiBuffer midi;
+            const int length = rate / 50;
+            const float mid = channels == 1 ? 0.125f : 0.09375f;
+            float previous = -1;
+            for (int percent : { -100, 100, -35, 0, 60, -100, 100 })
+            {
+                patch[p::voicePan] = float(percent);
+                patch[p::spatialMode] = percent == 100 ? 3 : 0;
+                patch[p::mix] = percent == -35 || percent == 60 ? 0 : 100;
+                plugin.bank.apply(patch, false);
+                const float target = percent * 0.01f;
+                int done = 0;
+                for (int n : { 1, 31, 127, 256, 511, 1024, 2048 })
+                {
+                    juce::AudioBuffer<float> block(2, n);
+                    std::fill_n(block.getWritePointer(0), n, 0.125f);
+                    std::fill_n(block.getWritePointer(1), n, channels == 1 ? -0.75f : 0.0625f);
+                    plugin.processBlock(block, midi);
+                    for (int i = 0; i < n; ++i)
+                    {
+                        const float l = block.getSample(0, i), r = block.getSample(1, i);
+                        const float t = float(std::min(++done, length)) / length;
+                        const float pan = previous + t * (target - previous);
+                        require(std::abs(l - mid * (1 - pan)) < 0.00001f
+                                && std::abs(r - mid * (1 + pan)) < 0.00001f, "Traiettoria del pan manuale");
+                        require(std::abs((l + r) * 0.5f - mid) < 1.e-6f, "Somma mono del pan manuale");
+                        if (done >= length && std::abs(percent) == 100)
+                            require((percent > 0 ? l : r) == 0, "Residuo sul lato escluso");
+                    }
+                }
+                previous = target;
+            }
+            juce::AudioBuffer<float> block(2, 4096);
+            const auto renderConstant = [&](float value, bool bypass = false)
+            {
+                for (int ch = 0; ch < 2; ++ch)
+                    std::fill_n(block.getWritePointer(ch), block.getNumSamples(), value);
+                if (bypass) plugin.processBlockBypassed(block, midi);
+                else plugin.processBlock(block, midi);
+            };
+            patch[p::monoCheck] = 1;
+            plugin.bank.apply(patch, false);
+            renderConstant(0.25f);
+            require(block.getSample(0, 4095) == 0.25f && block.getSample(1, 4095) == 0.25f, "Prova mono");
+            patch[p::monoCheck] = 0;
+            plugin.bank.apply(patch, false);
+            renderConstant(1);
+            require(block.getMagnitude(0, 4096) <= 1 && block.getSample(0, 4095) == 0
+                    && block.getSample(1, 4095) == 1, "Limitatore in pan estremo");
+            renderConstant(0);
+            require(block.getMagnitude(0, 4096) == 0, "Coda inattesa in posizione fissa");
+            renderConstant(0.25f, true);
+            require(block.getSample(0, 4095) == 0.25f && block.getSample(1, 4095) == 0.25f, "Bypass del pan");
+            patch[p::fixedPan] = 0;
+            patch[p::spatialMode] = 0;
+            patch[p::mix] = 0;
+            plugin.bank.apply(patch, false);
+            renderConstant(0.25f);
+            require(block.getSample(0, 4095) == 0.25f && block.getSample(1, 4095) == 0.25f, "Uscita da posizione fissa");
+        }
+    }
+
     void extremes()
     {
         ParallaxProcessor plugin;
@@ -222,6 +297,7 @@ int main()
         juce::ScopedJuceInitialiser_GUI gui;
         hostContract();
         layoutAndTransport();
+        voicePosition();
         extremes();
         std::cout << "QA_OK parameters=" << p::count << " rates=6 layouts=3 reset=ok extremes=ok denormals=ok\n";
     }

@@ -1,6 +1,7 @@
 #pragma once
 
 #include "Source/MeterFeed.h"
+#include "Language.h"
 #include <juce_gui_basics/juce_gui_basics.h>
 #include <juce_dsp/juce_dsp.h>
 
@@ -13,11 +14,14 @@ public:
     ~ParallaxMeters() override;
     void paint(juce::Graphics&) override;
     void refresh();
+    void setLanguage(parallax::ui::Strings);
     int peakBin() const noexcept;
 
 private:
     static constexpr int order = 11, n = 1 << order;
     void analyse();
+    void describe();
+    parallax::ui::Strings tr;
     ParallaxProcessor& plugin;
     juce::dsp::FFT fft { order };
     std::array<parallax::MeterFeed::Sample, n> samples {};

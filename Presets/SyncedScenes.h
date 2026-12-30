@@ -12,6 +12,12 @@ namespace parallax
     public:
         static constexpr int slots = 4;
         using Scene = std::optional<Patch>;
+        enum class State { local, reading, saving, synced, unavailable, invalidXml, conflict, writeFailed };
+        struct Status
+        {
+            State state;
+            juce::String detail {};
+        };
 
         explicit SyncedScenes(juce::File directory)
             : Thread("Parallax preset sync"), folder(std::move(directory)) {}
@@ -30,12 +36,12 @@ namespace parallax
             const std::lock_guard<std::mutex> guard(lock);
             if (! ready || pending.at(size_t(slot))) return false;
             pending[size_t(slot)] = patch;
-            info = "Salvataggio in corso";
+            info = { State::saving };
             notify();
             return true;
         }
 
-        juce::String status() const
+        Status status() const
         {
             const std::lock_guard<std::mutex> guard(lock);
             return info;
@@ -61,7 +67,7 @@ namespace parallax
                 const std::lock_guard<std::mutex> guard(lock);
                 requests.swap(pending);
             }
-            juce::String error;
+            std::optional<Status> error;
             const bool available = folder.isDirectory();
             for (size_t i = 0; i < slots && available; ++i)
             {
@@ -73,21 +79,21 @@ namespace parallax
                 Patch patch;
                 if (exists && ! Bank::decode(text, patch))
                 {
-                    error = "XML non valido: " + file.getFileName();
+                    error = Status { State::invalidXml, file.getFileName() };
                     continue;
                 }
 
                 // Conflitto se una modifica esterna ha preceduto la scrittura.
                 // L'utente deve scegliere esplicitamente se salvare di nuovo.
                 if (requests[i] && text != previous[i])
-                    error = "Conflitto nella scena " + juce::String(int(i + 1));
+                    error = Status { State::conflict, juce::String(int(i + 1)) };
                 else if (requests[i])
                 {
                     const auto xml = Bank::encode(*requests[i]);
                     juce::TemporaryFile temp(file);
                     if (! temp.getFile().replaceWithText(xml) || ! temp.overwriteTargetFileWithTemporary())
                     {
-                        error = "Scrittura non riuscita";
+                        error = Status { State::writeFailed };
                         continue;
                     }
                     text = xml;
@@ -99,18 +105,18 @@ namespace parallax
             }
             const std::lock_guard<std::mutex> guard(lock);
             ready = available;
-            if (! available) info = "Cartella non disponibile";
-            else if (error.isNotEmpty()) info = error;
-            else if (info == "Lettura in corso" || info == "Salvataggio in corso" || info == "Cartella non disponibile"
-                     || info.startsWith("XML non valido"))
-                info = folder.getFileName();
+            if (! available) info = { State::unavailable };
+            else if (error) info = *error;
+            else if (info.state == State::reading || info.state == State::saving
+                     || info.state == State::unavailable || info.state == State::invalidXml)
+                info = { State::synced, folder.getFileName() };
         }
 
         const juce::File folder;
         mutable std::mutex lock;
         std::array<Scene, slots> scenes {}, pending {};
         std::array<juce::String, slots> previous;
-        juce::String info { "Lettura in corso" };
+        Status info { State::reading };
         bool ready = false;
     };
 }

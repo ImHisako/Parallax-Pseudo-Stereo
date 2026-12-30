@@ -1,3 +1,5 @@
+<a href="docs/brand/Parallax.png"><img align="right" width="104" src="docs/brand/Parallax-icon.png" alt="Logo di Parallax"></a>
+
 # Parallax-Pseudo-Stereo
 
 **Italiano** · [English](README.en.md)
@@ -6,14 +8,16 @@
 
 Con **Spatial Mode** puoi scegliere fra [3D binaurale, orbite 4D e 8D e Ambisonics](docs/spaziale.md). Apri **Live / I/O** per [Neural Stereo, protezione dei transienti, quattro scene, MIDI, OSC e sincronizzazione tramite cartella cloud](docs/live.md). In DAW puoi scegliere anche l'uscita 5.1 o un bed 7.1.2 da inviare a Dolby Atmos Renderer.
 
-## Scarica Parallax 1.1.0 per Windows x64
+Con **Solo L**, **Centro** e **Solo R** scegli dove sentire la voce. Puoi regolare anche le posizioni intermedie. L'ingranaggio **IT / EN** apre la [scelta della lingua dell'editor](docs/editor-preset.md).
 
-- [Equalizer APO e Voicemeeter Banana](https://github.com/ImHisako/Parallax-Pseudo-Stereo/releases/download/v1.1.0/Parallax-1.1.0-Voicemeeter-x64.zip) · DLL VST2, profili B1/B2 e guida per Discord.
-- [Pacchetto completo](https://github.com/ImHisako/Parallax-Pseudo-Stereo/releases/download/v1.1.0/Parallax-1.1.0-Windows-x64.zip) · Include anche VST3, Standalone e Parallax Mic.
+## Scarica Parallax 1.2.0 per Windows x64
 
-Estrai un solo archivio e apri `LEGGIMI.md`. I binari sono senza firma digitale. Il [driver sperimentale per laboratorio](https://github.com/ImHisako/Parallax-Pseudo-Stereo/releases/tag/driver-v0.8.0) è disponibile separatamente come pre-release senza firma.
+- [Equalizer APO e Voicemeeter Banana](https://github.com/ImHisako/Parallax-Pseudo-Stereo/releases/download/v1.2.0/Parallax-1.2.0-Voicemeeter-x64.zip) · DLL VST2, profili B1/B2 e guida per Discord.
+- [Pacchetto completo](https://github.com/ImHisako/Parallax-Pseudo-Stereo/releases/download/v1.2.0/Parallax-1.2.0-Windows-x64.zip) · Include anche VST3, Standalone e Parallax Mic.
 
-[Guida rapida](docs/inizia.md) · [Novità](CHANGELOG.md) · [Release e checksum SHA-256](https://github.com/ImHisako/Parallax-Pseudo-Stereo/releases/tag/v1.1.0)
+Estrai un solo archivio e apri `LEGGIMI.md`. I binari sono senza firma digitale. Il [driver sperimentale per laboratorio](https://github.com/ImHisako/Parallax-Pseudo-Stereo/releases/tag/driver-v0.8.1) è disponibile separatamente come pre-release senza firma.
+
+[Guida rapida](docs/inizia.md) · [Novità](CHANGELOG.md) · [Release e checksum SHA-256](https://github.com/ImHisako/Parallax-Pseudo-Stereo/releases/tag/v1.2.0)
 
 ## Guide e risorse
 
@@ -41,7 +45,7 @@ Banana distribuisce la voce del microfono sui due canali di B1 e Parallax sposta
 
 ### 1. Prepara i file su Windows x64
 
-Installa [Voicemeeter Banana](https://vb-audio.com/Voicemeeter/banana.htm) ed [Equalizer APO](https://sourceforge.net/projects/equalizerapo/). Riavvia Windows dopo l’installazione. Scarica ed estrai il [pacchetto Voicemeeter](https://github.com/ImHisako/Parallax-Pseudo-Stereo/releases/download/v1.1.0/Parallax-1.1.0-Voicemeeter-x64.zip).
+Installa [Voicemeeter Banana](https://vb-audio.com/Voicemeeter/banana.htm) ed [Equalizer APO](https://sourceforge.net/projects/equalizerapo/). Riavvia Windows dopo l’installazione. Scarica ed estrai il [pacchetto Voicemeeter](https://github.com/ImHisako/Parallax-Pseudo-Stereo/releases/download/v1.2.0/Parallax-1.2.0-Voicemeeter-x64.zip).
 
 Chiudi gli editor e conserva una copia della vecchia DLL se presente. Copia questi due file nelle cartelle indicate per l’installazione standard. Se hai scaricato il pacchetto completo, trovi entrambi i file in `VST2`.
 

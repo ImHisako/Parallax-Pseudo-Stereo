@@ -93,6 +93,7 @@ def test_parameters(handle, effect, call):
     names.extend(f"Curve{i}".encode() for i in range(1, 9))
     names.extend([b"Auto", b"Match", b"RefSM", b"FullPan", b"PanDpth", b"Reverse"])
     names.extend([b"Spatial", b"Azimuth", b"Elev", b"Neural", b"Guard", b"Live", b"RefTilt", b"LFE"])
+    names.extend([b"Fixed", b"VcePan"])
     assert effect.flags & 32 and effect.params == len(names)
     for i, expected in enumerate(names):
         name = c.create_string_buffer(8)
@@ -175,10 +176,19 @@ def test_stereo(handle, effect, call):
         effect.replace(handle, Channels(impulse, negative), outputs, len(impulse))
         assert left[1024:2048] == right[1024:2048]
         assert all(abs(left[i] + 0.125) < 1e-6 for i in range(1024, 2048))
+        effect.set(handle, 18, 0.0)
+        effect.set(handle, 30, 1.0)
+        effect.set(handle, 41, 1.0)  # Posizione fissa con Full Auto Pan attivo
+        for value, expected in ((0.0, (-0.5, 0.0)), (1.0, (0.0, -0.5)), (0.5, (-0.25, -0.25))):
+            effect.set(handle, 42, value)
+            effect.replace(handle, Channels(negative, negative), outputs, len(negative))
+            assert all((left[j], right[j]) == expected for j in range(1024, 2048)), "Posizione voce"
         assert call(44, value=1)
         effect.replace(handle, Channels(impulse, impulse), outputs, 2048)
         assert left[512:2048] == right[512:2048] == impulse[512:2048]
         assert call(44, value=0)
+        effect.set(handle, 41, 0.0)
+        effect.set(handle, 30, 0.0)
     finally:
         call(12, value=0)
 

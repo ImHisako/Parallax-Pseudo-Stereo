@@ -63,6 +63,12 @@ def verify(bundle):
     sweep = render(restored, signal, 48000, 127, True)
     for channel in sweep:
         assert np.count_nonzero(channel == 0) > 1000, "Estremo del pan non raggiunto"
+    param(restored, "fixed_position").raw_value = 1.0
+    for position, silent in ((0.0, 1), (1.0, 0)):
+        param(restored, "voice_pan").raw_value = position
+        fixed = render(restored, dual, 48000, 127, False)
+        assert np.all(fixed[silent, 2048:] == 0), "Perdita sul canale escluso"
+    param(restored, "fixed_position").raw_value = 0.0
     param(restored, "full_auto_pan").raw_value = 0.0
     for mode in (0.25, 0.5, 0.75, 1.0):
         param(restored, "spatial_mode").raw_value = mode

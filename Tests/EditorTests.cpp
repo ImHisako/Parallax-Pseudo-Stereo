@@ -55,16 +55,18 @@ namespace
             for (int k = 0; k < p::count; ++k)
                 require(close(saved[k], snapshot[k]), p::definitions[k].id);
             const auto copy = saved;
-            for (int version : { 1, 2, 3 })
+            for (int version : { 1, 2, 3, 4 })
             {
                 auto legacy = juce::parseXML(xml);
                 legacy->setAttribute("version", version);
-                for (int k = version == 1 ? p::fullAutoPan : version == 2 ? p::spatialMode : p::neuralStereo; k < p::count; ++k)
+                const int first = version == 1 ? p::fullAutoPan : version == 2 ? p::spatialMode
+                                : version == 3 ? p::neuralStereo : p::fixedPan;
+                for (int k = first; k < p::count; ++k)
                     legacy->removeAttribute(p::definitions[k].id);
                 saved[p::spatialMode] = 4;
                 require(p::Bank::decode(legacy->toString(), saved) && saved == copy, "Preset non migrato");
             }
-            for (auto invalid : { xml.replace("width=", "missing="), xml.replace("version=\"4\"", "version=\"9\""),
+            for (auto invalid : { xml.replace("width=", "missing="), xml.replace("version=\"5\"", "version=\"9\""),
                                   xml.replace("width=\"", "width=\"nan"), xml.replace("width=\"", "width=\"999") })
                 require(! p::Bank::decode(invalid, saved) && saved == copy, "Preset non valido accettato");
         }
@@ -259,6 +261,171 @@ namespace
                 && instance.bank.current() == 0, "Annullamento del preset in un unico gesto");
     }
 
+    void languageSettings(const juce::File& destination)
+    {
+        juce::TemporaryFile file;
+        using Language = u::Language;
+        u::LanguagePreference preference(file.getFile());
+        require(preference.get() == Language::italian, "Lingua iniziale");
+        ParallaxProcessor instance;
+        auto patch = instance.bank.capture();
+        patch[p::width] = 123;
+        patch[p::shape] = 4;
+        patch[p::character] = 2;
+        instance.bank.apply(patch, false);
+        {
+            ParallaxEditor editor(instance, preference);
+            editor.enableVoicemeeter();
+            ParallaxProcessor second;
+            ParallaxEditor other(second, preference);
+            const auto get = [&](const char* id)
+            {
+                auto* c = editor.findChildWithID(id);
+                require(c != nullptr, id);
+                return c;
+            };
+            const auto button = [&](const char* id) -> juce::TextButton&
+            {
+                auto* b = dynamic_cast<juce::TextButton*>(get(id));
+                require(b != nullptr, id);
+                return *b;
+            };
+            const auto box = [&](const char* id) -> juce::ComboBox&
+            {
+                auto* c = dynamic_cast<juce::ComboBox*>(get(id));
+                require(c != nullptr, id);
+                return *c;
+            };
+            const auto preview = [&](const char* name)
+            {
+                const auto image = editor.createComponentSnapshot(editor.getLocalBounds());
+                juce::FileOutputStream stream(destination.getChildFile(name));
+                stream.setPosition(0);
+                stream.truncate();
+                require(stream.openedOk() && juce::PNGImageFormat().writeImageToStream(image, stream),
+                        "Anteprima lingua");
+            };
+            auto& selector = box("language");
+            require(selector.getNumItems() == 2 && selector.getText() == "Italiano"
+                    && selector.getWantsKeyboardFocus() && selector.hasFocusOutline()
+                    && selector.getTitle().contains("Impostazioni"), "Menu lingua");
+            require(box("presets").getTextWhenNothingSelected() == "Personalizzato"
+                    && box("shape").getText() == "Disegno" && box("character").getText() == "Diffuso"
+                    && button("openPreset").getButtonText() == "Apri", "Testi italiani");
+            for (int w : { 832, 1040, 1664 })
+            {
+                editor.setSize(w, w * 9 / 13);
+                const auto vm = get("voicemeeter")->getBoundsInParent();
+                require(! vm.intersects(get("monoCheck")->getBoundsInParent())
+                        && ! vm.intersects(selector.getBoundsInParent())
+                        && editor.getLocalBounds().contains(selector.getBoundsInParent()), "Barra VST2");
+            }
+            editor.setSize(1040, 720);
+            preview("Parallax-IT.png");
+            button("panRight").onClick();
+            require(button("panRight").getToggleState() && get("voicePan")->isVisible()
+                    && instance.bank.capture()[p::voicePan] == 100 && instance.bank.capture()[p::fixedPan] == 1
+                    && ! get("motion")->isVisible() && ! get("fullAutoPan")->isEnabled(), "Solo R");
+            preview("Parallax-Right.png");
+            button("undo").onClick();
+            require(instance.bank.capture() == patch && ! get("voicePan")->isVisible()
+                    && ! button("undo").isEnabled(), "Annullamento del pan in un unico gesto");
+            button("learn").onClick();
+            struct Changes final : juce::AudioProcessorListener
+            {
+                int count = 0;
+                void audioProcessorParameterChanged(juce::AudioProcessor*, int, float) override { ++count; }
+                void audioProcessorChanged(juce::AudioProcessor*, const ChangeDetails&) override { ++count; }
+                void audioProcessorParameterChangeGestureBegin(juce::AudioProcessor*, int) override { ++count; }
+                void audioProcessorParameterChangeGestureEnd(juce::AudioProcessor*, int) override { ++count; }
+            } changes;
+            juce::MemoryBlock before, after;
+            instance.getStateInformation(before);
+            instance.addListener(&changes);
+            selector.setSelectedId(int(Language::english), juce::sendNotificationSync);
+            instance.removeListener(&changes);
+            instance.getStateInformation(after);
+            require(changes.count == 0 && before == after && instance.bank.capture() == patch && ! button("undo").isEnabled()
+                    && button("redo").isEnabled() && box("presets").getSelectedId() == 0,
+                    "Il cambio lingua modifica stato, parametri o cronologia");
+            require(selector.getText() == "English" && selector.getTitle().contains("Settings")
+                    && box("presets").getTextWhenNothingSelected() == "Custom"
+                    && button("voicemeeter").getTooltip().contains("Copy")
+                    && button("openPreset").getButtonText() == "Open"
+                    && button("learn").getButtonText() == "Learn reference"
+                    && static_cast<juce::Label*>(get("status"))->getText().contains("stereo input")
+                    && get("trajectory")->getDescription().startsWith("Point")
+                    && get("meters")->getDescription().startsWith("Correlation")
+                    && get("width")->getDescription().startsWith("Adjust")
+                    && other.findChildWithID("width")->getTitle() == "Width", "Traduzione degli editor aperti");
+            require(box("shape").getText() == "Draw" && box("shape").getSelectedId() == 5
+                    && box("character").getText() == "Diffuse" && box("rateSync").getText() == "Free"
+                    && box("spatialMode").getItemText(3) == "8D Orbit", "Voci dei menu inglesi");
+            preview("Parallax-EN.png");
+            auto& live = button("livePanel");
+            live.setToggleState(true, juce::dontSendNotification);
+            live.onClick();
+            require(button("scene1").getButtonText() == "Scene 1" && live.getButtonText() == "Meters"
+                    && button("osc").getButtonText() == "Start OSC"
+                    && static_cast<juce::Label*>(get("syncStatus"))->getText() == "Local scenes",
+                    "Pannello Live inglese");
+            box("presets").setSelectedId(3, juce::sendNotificationSync);
+            selector.setSelectedId(int(Language::italian), juce::sendNotificationSync);
+            require(box("presets").getText() == "Vocal Wide" && get("width")->getTitle() == "Larghezza"
+                    && live.getButtonText() == "Misuratori" && button("scene1").getButtonText() == "Scena 1"
+                    && button("osc").getButtonText() == "Avvia OSC"
+                    && static_cast<juce::Label*>(get("syncStatus"))->getText() == "Memorie locali",
+                    "Ripristino italiano con Live aperto");
+            button("undo").onClick();
+            require(instance.bank.capture() == patch && button("redo").isEnabled(), "Cronologia dopo cambio lingua");
+            selector.setSelectedId(int(Language::english), juce::sendNotificationSync);
+            require(button("redo").isEnabled() && file.getFile().loadFileAsString() == "en",
+                    "Preferenza non salvata o cronologia persa");
+            button("panLeft").onClick();
+            require(button("panLeft").getButtonText() == "Left only" && instance.bank.capture()[p::voicePan] == -100,
+                    "Solo L dal pannello Live");
+            button("panCentre").onClick();
+            require(instance.bank.capture()[p::voicePan] == 0 && instance.bank.capture()[p::fixedPan] == 1,
+                    "Posizione centrale");
+            auto* slider = dynamic_cast<juce::Slider*>(get("voicePan"));
+            require(slider && slider->isVisible(), "Cursore della posizione");
+            for (float x : { 29.0f, 165.0f, 301.0f })
+            {
+                const juce::Point<float> pt(x, 64.0f);
+                const auto now = juce::Time::getCurrentTime();
+                const juce::MouseEvent event(juce::Desktop::getInstance().getMainMouseSource(), pt,
+                                             juce::ModifierKeys::leftButtonModifier, 1, 0, 0, 0, 0,
+                                             slider, slider, now, pt, now, 1, false);
+                slider->mouseDown(event);
+                slider->mouseUp(event);
+                require(instance.bank.capture()[p::voicePan] == (x - 165) * 100 / 136,
+                        "Il cursore non segue la posizione del clic");
+            }
+            slider->setValue(-35, juce::sendNotificationSync);
+            require(instance.bank.capture()[p::voicePan] == -35, "Posizione intermedia");
+            p::Patch saved;
+            require(p::Bank::decode(p::Bank::encode(instance.bank.capture()), saved)
+                    && saved[p::fixedPan] == 1 && saved[p::voicePan] == -35, "Preset posizione fissa");
+            live.setToggleState(false, juce::dontSendNotification);
+            live.onClick();
+            require(slider->isVisible() && get("fixedPan")->isVisible(), "Posizione persa chiudendo Live");
+            preview("Parallax-Position.png");
+            auto* hold = instance.parameters.getParameter("fixedPan");
+            hold->setValueNotifyingHost(0);
+            button("slotA").onClick();
+            require(! slider->isVisible() && get("motion")->isVisible() && instance.bank.capture()[p::shape] == 4,
+                    "Ripristino dei controlli stereo");
+        }
+        u::LanguagePreference loaded(file.getFile());
+        ParallaxEditor reopened(instance, loaded);
+        require(reopened.findChildWithID("width")->getTitle() == "Width", "Lingua dopo riapertura");
+        require(file.getFile().replaceWithText("??")
+                && u::LanguagePreference(file.getFile()).get() == Language::italian, "Preferenza non valida");
+        u::LanguagePreference blocked(file.getFile().getChildFile("language.txt"));
+        require(! blocked.select(Language::english) && blocked.get() == Language::english,
+                "Lingua temporanea con cartella non scrivibile");
+    }
+
     void userInterface(const juce::File& destination)
     {
         ParallaxProcessor instance;
@@ -429,6 +596,7 @@ int main(int argc, char** argv)
         bankAndAudio();
         quickPresets();
         userInterface(juce::File(argv[1]));
+        languageSettings(juce::File(argv[1]));
     }
     catch (const std::exception& e)
     {

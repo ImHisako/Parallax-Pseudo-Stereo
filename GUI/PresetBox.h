@@ -23,7 +23,6 @@ public:
         {
             namespace u = parallax::ui;
             setComponentID("presetList");
-            setTitle("Preset di fabbrica");
             for (int i = 0; i < parallax::Bank::programs; ++i)
             {
                 auto& row = rows[size_t(i)];

@@ -21,7 +21,10 @@ namespace parallax
         int port() const { return socket ? socket->getBoundPort() : 0; }
         bool connectFolder(const juce::File&);
         bool syncing() const { return cloud != nullptr; }
-        juce::String status() const { return cloud ? cloud->status() : juce::String("Memorie locali"); }
+        SyncedScenes::Status status() const
+        {
+            return cloud ? cloud->status() : SyncedScenes::Status { SyncedScenes::State::local };
+        }
 
         bool store(int slot);
         bool recall(int slot);

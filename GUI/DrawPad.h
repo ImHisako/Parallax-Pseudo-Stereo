@@ -2,6 +2,7 @@
 #include "EditSession.h"
 #include "DSP/Controls.h"
 #include "Theme.h"
+#include "Language.h"
 
 class ParallaxDrawPad final : public juce::Component, public juce::SettableTooltipClient
 {
@@ -10,13 +11,20 @@ public:
         : edits(history), selector(state.getParameter("shape"))
     {
         setComponentID("trajectory");
-        setTitle("Traiettoria Draw");
-        setTooltip("Trascina per disegnare. Frecce orizzontali per scegliere il punto, verticali per cambiarlo. "
-                   "Maiusc modifica dieci punti percentuali alla volta.");
         setWantsKeyboardFocus(true);
         setHasFocusOutline(true);
         for (size_t i = 0; i < points.size(); ++i)
             points[i] = state.getParameter(parallax::definitions[parallax::curve0 + i].id);
+    }
+
+    void setLanguage(parallax::ui::Strings strings)
+    {
+        tr = strings;
+        setTitle(tr("Disegna traiettoria", "Draw trajectory"));
+        setTooltip(tr("Trascina per disegnare. Frecce orizzontali per scegliere il punto, verticali per cambiarlo. "
+                      "Maiusc modifica dieci punti percentuali alla volta.",
+                      "Drag to draw. Use left and right to select a point, up and down to adjust it. "
+                      "Hold Shift for steps of ten percentage points."));
         describe();
     }
 
@@ -105,8 +113,9 @@ private:
     juce::Rectangle<float> bounds() const { return getLocalBounds().toFloat().reduced(12); }
     void describe()
     {
-        setDescription("Punto " + juce::String(selected + 1) + " di 8, "
-                       + juce::String(juce::roundToInt(200 * points[selected]->getValue() - 100)) + " percento");
+        setDescription(tr("Punto ", "Point ") + juce::String(selected + 1) + tr(" di 8, ", " of 8, ")
+                       + juce::String(juce::roundToInt(200 * points[selected]->getValue() - 100))
+                       + tr(" percento", " percent"));
         repaint();
     }
     void activate()
@@ -122,6 +131,7 @@ private:
         edits.end();
         previous = -1;
     }
+    parallax::ui::Strings tr;
     parallax::EditSession& edits;
     juce::RangedAudioParameter* selector;
     std::array<juce::RangedAudioParameter*, 8> points {};

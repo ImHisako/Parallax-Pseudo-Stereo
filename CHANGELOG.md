@@ -1,3 +1,23 @@
+# Parallax 1.2.0
+
+## Novità
+
+- **Posizione fissa** permette di inviare la voce solo a sinistra, al centro, solo a destra o in un punto intermedio. Disattivala per riprendere il movimento precedente. Serve un percorso stereo fino all'ascoltatore.
+- **Italiano e inglese** sono disponibili dall'ingranaggio IT / EN. L'editor ricorda la lingua separatamente dai preset e dall'automazione.
+- La barra dell'editor mostra la nuova icona di Parallax a tutte le dimensioni.
+- I preset XML v5 salvano anche la posizione. I preset v1–v4 si aprono con Posizione fissa disattivata.
+
+## Download per Windows x64
+
+| Archivio | Contenuto |
+| --- | --- |
+| `Parallax-1.2.0-Voicemeeter-x64.zip` | DLL VST2 per Equalizer APO, profili B1/B2 e guida. |
+| `Parallax-1.2.0-Windows-x64.zip` | Pacchetto completo con VST2, VST3, Standalone e Parallax Mic. |
+
+Chiudi gli host prima di aggiornare e conserva i profili personalizzati. Estrai un solo archivio e apri `LEGGIMI.md`. I binari sono privi di firma digitale. Il driver sperimentale è facoltativo e viene distribuito separatamente per le prove in laboratorio.
+
+[Guida rapida](https://github.com/ImHisako/Parallax-Pseudo-Stereo/blob/v1.2.0/docs/inizia.md) · [Posizione, lingua e preset](https://github.com/ImHisako/Parallax-Pseudo-Stereo/blob/v1.2.0/docs/editor-preset.md)
+
 # Parallax 1.1.0
 
 ## Download per Windows x64

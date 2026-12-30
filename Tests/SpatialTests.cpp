@@ -123,6 +123,9 @@ namespace
     {
         ParallaxProcessor encoder, decoder;
         auto patch = encoder.bank.capture();
+        patch[p::fixedPan] = 1;
+        patch[p::voicePan] = 100;
+        decoder.bank.apply(patch, false);
         patch[p::azimuth] = 90;
         patch[p::elevation] = 30;
         encoder.bank.apply(patch, false);

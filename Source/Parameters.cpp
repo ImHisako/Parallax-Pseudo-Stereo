@@ -6,7 +6,7 @@ namespace parallax
 {
     namespace
     {
-        constexpr int schemaVersion = 6;
+        constexpr int schemaVersion = 7;
     }
 
     State::ParameterLayout makeLayout()
@@ -15,10 +15,10 @@ namespace parallax
         for (size_t i = 0; i < definitions.size(); ++i)
         {
             const auto& d = definitions[i];
-            const juce::ParameterID id { d.id, i >= neuralStereo ? 3 : i >= spatialMode ? 2 : 1 };
+            const juce::ParameterID id { d.id, i >= fixedPan ? 4 : i >= neuralStereo ? 3 : i >= spatialMode ? 2 : 1 };
             if (i == monoSafe || i == oneShot || i == trigger || i == monoCheck
                 || i == autoMode || i == referenceMatch || i == fullAutoPan || i == panReverse
-                || i == neuralStereo || i == artifactGuard || i == liveMode)
+                || i == neuralStereo || i == artifactGuard || i == liveMode || i == fixedPan)
                 layout.add(std::make_unique<juce::AudioParameterBool>(id, d.name, d.initial != 0));
             else if (i == character || i == rateSync || i == shape || i == spatialMode)
             {
@@ -59,14 +59,14 @@ namespace parallax
             return false;
         const auto version = xml->getStringAttribute("version");
         if (version != "1" && version != "2" && version != "3" && version != "4"
-            && version != "5" && version != juce::String(schemaVersion))
+            && version != "5" && version != "6" && version != juce::String(schemaVersion))
             return false;
 
         // Validare l'intero stato prima di cambiare anche un solo parametro.
         auto tree = juce::ValueTree::fromXml(*xml);
         const int expected = version == "1" ? shape : version == "2" ? autoMode
                            : version == "3" ? fullAutoPan : version == "4" ? spatialMode
-                           : version == "5" ? neuralStereo : count;
+                           : version == "5" ? neuralStereo : version == "6" ? fixedPan : count;
         if (tree.getNumChildren() != expected)
             return false;
         for (int i = 0; i < count; ++i)

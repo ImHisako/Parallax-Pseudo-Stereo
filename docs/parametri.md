@@ -1,6 +1,6 @@
-# Parallax 1.1.0 · Parametri e stato
+# Parallax · Parametri e stato
 
-Il [motore adattivo](motore-adattivo.md) funziona anche a editor chiuso. L'host può salvare e automatizzare tutti i 41 parametri. Per il primo ascolto in Stereo lasciare Width al 100%, confrontare Mix a 0 e 100% e alzare Motion su una sorgente con armoniche alte. Con Mono Check si ascolta il centro su entrambi i canali.
+Il [motore adattivo](motore-adattivo.md) funziona anche a editor chiuso. Dalla versione 1.2 l'host può salvare e automatizzare tutti i 43 parametri. Per il primo ascolto in Stereo lasciare Width al 100%, confrontare Mix a 0 e 100% e alzare Motion su una sorgente con armoniche alte. Con Mono Check si ascolta il centro su entrambi i canali.
 
 ## Identificatori e valori iniziali
 
@@ -42,6 +42,12 @@ L'indice serve agli host VST2. Gli ID di [Parameters.h](../Source/Parameters.h) 
 | 38 | Live Mode | `liveMode` | spento o acceso | spento |
 | 39 | Reference Tilt | `referenceTilt` | −12…12 dB, passo 0,1 | 0 dB |
 | 40 | LFE Send | `lfeSend` | 0…100%, passo 1 | 0% |
+| 41 | Fixed Position | `fixedPan` | spento o acceso | spento |
+| 42 | Voice Pan | `voicePan` | −100…+100%, passo 1 | 0% |
+
+Con [Posizione fissa](editor-preset.md#posizione-della-voce) attiva, Parallax prende la media M dell'ingresso stereo o il microfono mono e applica il guadagno di uscita. Dato p = Voice Pan / 100, i canali prima del limiter sono L = M × (1 − p) e R = M × (1 + p). La media resta M. Agli estremi l'ampiezza sul lato attivo raddoppia, quindi conviene lasciare 6,1 dB di margine. Il limiter resta operativo.
+
+Il passaggio dura 20 ms senza ritardare il segnale. La posizione fissa prevale su Mix, Bass Mono, pan automatico e spazializzazione, lasciando intatte le rispettive regolazioni. Prova mono e bypass restano a valle. La funzione è disponibile per ingresso mono o stereo e uscita stereo. I bus AmbiX e le uscite multicanale conservano il proprio posizionamento.
 
 Il pannello [Live / I/O](live.md) contiene i parametri da 36 a 40. Le porte e la cartella sono scelte locali, escluse dai preset.
 
@@ -63,6 +69,6 @@ Ogni blocco acquisisce i valori atomici di JUCE. Il motore avanza le rampe per c
 
 ## Stato dell'istanza
 
-Lo stato `ParallaxState` versione 6 contiene i 41 valori di `AudioProcessorValueTreeState`. Il salvataggio usa una copia dello stato. Il ripristino controlla versione, ID e valori prima di applicare l'intero insieme. Le sessioni in versione 1, 2, 3, 4 o 5 recuperano rispettivamente gli 11, 27, 30, 33 o 36 valori originali e inizializzano gli altri ai valori di fabbrica. Uno stato vuoto della fase 3 lascia invariati i valori correnti. La fase dell'orbita, la posizione di riproduzione, il BPM dell'host e le rampe in corso sono transitori.
+Lo stato `ParallaxState` versione 7 contiene i 43 valori di `AudioProcessorValueTreeState`. Il salvataggio usa una copia dello stato. Il ripristino controlla versione, ID e valori prima di applicare l'intero insieme. Le sessioni in versione 1, 2, 3, 4, 5 o 6 recuperano rispettivamente gli 11, 27, 30, 33, 36 o 41 valori originali e inizializzano gli altri ai valori di fabbrica. Uno stato vuoto della fase 3 lascia invariati i valori correnti. La fase dell'orbita, la posizione di riproduzione, il BPM dell'host e le rampe in corso sono transitori.
 
 La DLL VST2 scambia valori normalizzati e blocchi di stato con l'host. La versione VST3 usa il wrapper JUCE. La [suite di test](build.md) comprende un ripristino su una seconda istanza, una prova di automazione VST2 su Windows e la riproduzione di una curva VST3 nella DAW Ardour.

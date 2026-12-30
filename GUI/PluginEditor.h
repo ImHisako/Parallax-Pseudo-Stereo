@@ -1,15 +1,18 @@
 #pragma once
 
 #include "DrawPad.h"
+#include "LanguageSelector.h"
 #include "Meters.h"
 #include "PresetBox.h"
 
 class ParallaxProcessor;
 
-class ParallaxEditor final : public juce::AudioProcessorEditor, private juce::Timer
+class ParallaxEditor final : public juce::AudioProcessorEditor, private juce::Timer,
+                             private parallax::ui::LanguagePreference::Listener
 {
 public:
-    explicit ParallaxEditor(ParallaxProcessor&);
+    explicit ParallaxEditor(ParallaxProcessor&, parallax::ui::LanguagePreference& =
+                                               parallax::ui::LanguagePreference::shared());
     void enableVoicemeeter();
     ~ParallaxEditor() override;
     void paint(juce::Graphics&) override;
@@ -18,6 +21,8 @@ public:
 
 private:
     void timerCallback() override;
+    void languageChanged(parallax::ui::Language) override;
+    void showStatus(const juce::String& italian, const juce::String& english);
     void refresh();
     void showVoicemeeterMenu();
     void chooseFile(bool save);
@@ -28,19 +33,25 @@ private:
     void updateConnections();
     void addParameter(parallax::Key);
     void paintSpace(juce::Graphics&);
+    void paintPosition(juce::Graphics&);
     int rowY(parallax::Key, int) const noexcept;
     using State = parallax::State;
+    struct EditorLogo;
+    juce::SharedResourcePointer<EditorLogo> logo;
     ParallaxProcessor& plugin;
+    parallax::ui::LanguagePreference& preference;
+    parallax::ui::Strings tr;
+    parallax::ui::LanguageSelector language;
     parallax::EditSession edits;
     ParallaxDrawPad pad;
     ParallaxMeters meters;
     ParallaxPresetBox presets;
     juce::TextButton voicemeeter { "Voicemeeter" };
-    juce::TextButton open { "Apri" }, save { "Salva" }, a { "A" }, b { "B" }, copy { "A > B" },
-                     undo { "Annulla" }, redo { "Ripeti" }, learn { "Acquisisci riferimento" };
+    juce::TextButton open, save, a { "A" }, b { "B" }, copy { "A > B" }, undo, redo, learn;
     juce::Label status, syncStatus;
-    juce::TextButton livePanel { "Live / I/O" }, midiInput { "Scegli MIDI" }, osc { "Avvia OSC" },
-                     sync { "Cloud..." };
+    juce::String statusIt { "Riferimento in dB Side/Mid" }, statusEn { "Side/Mid reference in dB" };
+    juce::TextButton livePanel, midiInput, osc, sync;
+    std::array<juce::TextButton, 3> positions;
     juce::TextEditor oscPort;
     std::array<juce::TextButton, 4> sceneButtons, storeButtons;
     int bedChannels = 0;
@@ -56,5 +67,5 @@ private:
     int displayedProgram = -1;
     parallax::Patch lastPatch {};
     float lastTurns = -1;
-    bool spatial = false, encode = false, decode = false;
+    bool spatial = false, encode = false, decode = false, fixed = false;
 };

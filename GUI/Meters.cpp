@@ -7,9 +7,6 @@ namespace u = parallax::ui;
 ParallaxMeters::ParallaxMeters(ParallaxProcessor& owner) : plugin(owner)
 {
     setComponentID("meters");
-    setTitle("Analisi stereo");
-    setTooltip("Goniometro e correlazione prima di Mono Check. Spettro dei canali in uscita. "
-               "Riduzione del Side e attenuazione del limiter sono indicate separatamente.");
     for (int i = 0; i < n; ++i)
         window[i] = 0.5f - 0.5f * std::cos(juce::MathConstants<float>::twoPi * i / n);
     db.fill(-96);
@@ -17,6 +14,17 @@ ParallaxMeters::ParallaxMeters(ParallaxProcessor& owner) : plugin(owner)
 }
 
 ParallaxMeters::~ParallaxMeters() { plugin.meters().stop(); }
+
+void ParallaxMeters::setLanguage(u::Strings strings)
+{
+    tr = strings;
+    setTitle(tr("Analisi stereo", "Stereo analysis"));
+    setTooltip(tr("Goniometro e correlazione prima dell'ascolto mono. Spettro dei canali in uscita. "
+                  "Riduzione del Side e attenuazione del limiter sono indicate separatamente.",
+                  "Goniometer and correlation before Mono Check. Spectrum of the output channels. "
+                  "Side reduction and limiter gain reduction are shown separately."));
+    describe();
+}
 
 void ParallaxMeters::refresh()
 {
@@ -50,10 +58,15 @@ void ParallaxMeters::refresh()
         limiting = std::max(limiting * 0.87f, -juce::Decibels::gainToDecibels(feed.gainFloor.exchange(1)));
         analyse();
     }
-    setDescription("Correlazione " + (correlation.valid ? juce::String(correlation.value, 2)
-                                                        : juce::String("non disponibile"))
-                   + ", riduzione larghezza " + juce::String(shrink, 1)
-                   + " percento, limiter " + juce::String(limiting, 1) + " dB");
+    describe();
+}
+
+void ParallaxMeters::describe()
+{
+    setDescription(tr("Correlazione ", "Correlation ") + (correlation.valid ? juce::String(correlation.value, 2)
+                                                      : tr("non disponibile", "unavailable"))
+                   + tr(", riduzione larghezza ", ", width reduction ") + juce::String(shrink, 1)
+                   + tr(" percento, limiter ", " percent, limiter ") + juce::String(limiting, 1) + " dB");
     repaint();
 }
 
@@ -91,7 +104,7 @@ void ParallaxMeters::paint(juce::Graphics& g)
     u::panel(g, 0, 0, 212, 184);
     u::panel(g, 222, 0, 466, 184);
     u::panel(g, 698, 0, 310, 184);
-    u::label(g, "GONIOMETRO", 16, 8, 177, u::soft, 13);
+    u::label(g, tr("GONIOMETRO", "GONIOMETER"), 16, 8, 177, u::soft, 13);
     g.setColour(u::line);
     g.drawEllipse(44, 44, 124, 124, 1);
     g.drawEllipse(75, 75, 62, 62, 1);
@@ -110,7 +123,7 @@ void ParallaxMeters::paint(juce::Graphics& g)
             g.fillEllipse(105 + side * scopeScale, 105 - m * scopeScale, 2, 2);
     }
 
-    u::label(g, "SPETTRO DI USCITA", 238, 8, 205, u::soft, 13);
+    u::label(g, tr("SPETTRO DI USCITA", "OUTPUT SPECTRUM"), 238, 8, 205, u::soft, 13);
     u::label(g, juce::String(sampleRate / 1000, 1) + " kHz", 555, 8, 116, u::soft, 13,
              juce::Justification::centredRight);
     const auto xAt = [](float hz) { return 272 + 396 * std::log10(hz / 20) / 3; };
@@ -148,7 +161,7 @@ void ParallaxMeters::paint(juce::Graphics& g)
     g.fillPath(curve);
 
     const auto right = juce::Justification::centredRight;
-    u::label(g, "CORRELAZIONE L/R", 714, 8, 190, u::soft, 13);
+    u::label(g, tr("CORRELAZIONE L/R", "L/R CORRELATION"), 714, 8, 190, u::soft, 13);
     u::label(g, correlation.valid ? juce::String(correlation.value, 2) : juce::String("--"),
              910, 8, 82, u::text, 16, right);
     g.setColour(u::copper.darker(0.35f));
@@ -163,7 +176,7 @@ void ParallaxMeters::paint(juce::Graphics& g)
     u::label(g, "-1", 714, 49, 40, u::soft, 12);
     u::label(g, "0", 849, 49, 25, u::soft, 12);
     u::label(g, "+1", 949, 49, 43, u::soft, 12, right);
-    const auto bar = [&](int y, const char* name, juce::String value, float ratio, juce::Colour colour)
+    const auto bar = [&](int y, const juce::String& name, juce::String value, float ratio, juce::Colour colour)
     {
         u::label(g, name, 714, y, 198, u::text, 14);
         u::label(g, value, 905, y, 87, colour, 15, right);
@@ -172,6 +185,6 @@ void ParallaxMeters::paint(juce::Graphics& g)
         g.setColour(colour);
         g.fillRoundedRectangle(714, float(y + 29), 278 * juce::jlimit(0.0f, 1.0f, ratio), 6, 3);
     };
-    bar(78, "Riduzione larghezza", juce::String(shrink, 1) + " %", shrink / 100, u::mint);
-    bar(128, "Riduzione limiter", juce::String(limiting, 1) + " dB", limiting / 12, u::copper);
+    bar(78, tr("Riduzione larghezza", "Width reduction"), juce::String(shrink, 1) + " %", shrink / 100, u::mint);
+    bar(128, tr("Riduzione limiter", "Limiter reduction"), juce::String(limiting, 1) + " dB", limiting / 12, u::copper);
 }

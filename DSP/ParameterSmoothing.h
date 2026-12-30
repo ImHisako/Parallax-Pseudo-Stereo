@@ -58,6 +58,8 @@ namespace parallax
             ramps[fullAutoPan].setTargetValue(read(fullAutoPan));
             ramps[panDepth].setTargetValue(read(panDepth) * 0.01f);
             ramps[panReverse].setTargetValue(read(panReverse));
+            ramps[fixedPan].setTargetValue(read(fixedPan));
+            ramps[voicePan].setTargetValue(read(voicePan) * 0.01f);
             const auto mode = int(read(spatialMode));
             ramps[spatialMode].setTargetValue(mode != 0 ? 1.0f : 0.0f);
             ramps[orbit].setTargetValue(mode == 2 || mode == 3 ? 1.0f : 0.0f);
@@ -113,6 +115,8 @@ namespace parallax
             c.fullAutoPan = step(fullAutoPan);
             c.panDepth = step(panDepth);
             c.panReverse = step(panReverse);
+            c.fixedPan = step(fixedPan);
+            c.voicePan = step(voicePan);
             c.spatial = step(spatialMode);
             c.orbit = step(orbit);
             c.vertical = step(vertical);

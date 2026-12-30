@@ -217,6 +217,11 @@ namespace
                     instance.parameters.getParameter("fullAutoPan")->setValueNotifyingHost(1.0f);
                 if (k % 15 == 6)
                     instance.parameters.getParameter("spatialMode")->setValueNotifyingHost(0.25f * (1 + k / 15 % 4));
+                if (k % 15 == 7)
+                {
+                    instance.parameters.getParameter("voicePan")->setValueNotifyingHost(k % 2 == 0 ? 1.0f : 0.0f);
+                    instance.parameters.getParameter("fixedPan")->setValueNotifyingHost(1.0f);
+                }
                 for (int n : { 0, 1, 17, 128, 257, 1024 })
                 {
                     juce::AudioBuffer<float> audio(2, n);

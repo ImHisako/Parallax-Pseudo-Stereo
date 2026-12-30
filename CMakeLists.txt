@@ -3,7 +3,7 @@ if(POLICY CMP0135)
     cmake_policy(SET CMP0135 NEW)
 endif()
 
-project(Parallax VERSION 1.1.0 LANGUAGES C CXX)
+project(Parallax VERSION 1.2.0 LANGUAGES C CXX)
 
 include(CTest)
 include(FetchContent)
@@ -33,6 +33,11 @@ juce_add_plugin(Parallax
     VST3_COPY_DIR "${stage}/VST3"
     AU_COPY_DIR "${stage}/AU")
 
+juce_add_binary_data(ParallaxArtwork
+    NAMESPACE ParallaxArtwork
+    HEADER_NAME ParallaxArtwork.h
+    SOURCES docs/brand/Parallax-icon.png)
+
 set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/Presets/Factory.xml")
 file(READ "${CMAKE_CURRENT_SOURCE_DIR}/Presets/Factory.xml" PARALLAX_PRESETS)
 configure_file(Presets/Factory.h.in ParallaxFactory.h @ONLY)
@@ -41,6 +46,8 @@ target_sources(Parallax PRIVATE
     Presets/Bank.cpp
     Presets/Bank.h
     GUI/EditSession.h
+    GUI/Language.h
+    GUI/LanguageSelector.h
     GUI/PresetBox.h
     GUI/DrawPad.h
     GUI/Theme.h
@@ -71,11 +78,14 @@ target_sources(Parallax PRIVATE
     GUI/PluginEditor.h)
 target_include_directories(Parallax PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}")
 target_compile_features(Parallax PUBLIC cxx_std_17)
+if(MSVC)
+    target_compile_options(Parallax PRIVATE /utf-8)
+endif()
 target_compile_definitions(Parallax PUBLIC
     JUCE_WEB_BROWSER=0
     JUCE_USE_CURL=0
     JUCE_VST3_CAN_REPLACE_VST2=0)
-target_link_libraries(Parallax PRIVATE juce::juce_audio_utils juce::juce_dsp juce::juce_osc
+target_link_libraries(Parallax PRIVATE juce::juce_audio_utils juce::juce_dsp juce::juce_osc ParallaxArtwork
     PUBLIC juce::juce_recommended_config_flags)
 
 # JUCE copia i plugin, mentre Standalone è un'applicazione.

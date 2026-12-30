@@ -69,7 +69,7 @@ namespace
         ParallaxProcessor source, restored;
         const float values[] = { 180, 90, 0.63f, 42, 2, 222, 38, 0, 15, -12, 4,
                                  4, 225, 42, 1, 1, 15, 65, 1, -92, 40, 20, -32, 0, 30, -85, 95,
-                                 1, 1, -19.5f, 1, 80, 1, 3, -120, 27, 1, 1, 1, 4.5f, 65 };
+                                 1, 1, -19.5f, 1, 80, 1, 3, -120, 27, 1, 1, 1, 4.5f, 65, 1, -37 };
         static_assert(std::size(values) == p::count);
         for (int i = 0; i < p::count; ++i)
             change(source, static_cast<p::Key>(i), values[i]);
@@ -170,6 +170,22 @@ namespace
         }
         change(restored, p::width, 33);
         xml->setAttribute("version", 6);
+        invalid(*xml);
+        auto v6 = juce::ValueTree::fromXml(*xml);
+        for (int i = p::fixedPan; i < p::count; ++i)
+            v6.removeChild(v6.getChildWithProperty("id", p::definitions[i].id), nullptr);
+        change(restored, p::fixedPan, 1);
+        change(restored, p::voicePan, 100);
+        juce::AudioProcessor::copyXmlToBinary(*v6.createXml(), state);
+        restored.setStateInformation(state.getData(), int(state.getSize()));
+        for (int i = 0; i < p::count; ++i)
+        {
+            const auto& d = p::definitions[i];
+            require(near(restored.parameters.getRawParameterValue(d.id)->load(),
+                         i < p::fixedPan ? values[i] : d.initial), "Migrazione v6 non riuscita");
+        }
+        change(restored, p::width, 33);
+        xml->setAttribute("version", 7);
         xml->getFirstChildElement()->setAttribute("value", "nan");
         invalid(*xml);
         xml->getFirstChildElement()->setAttribute("value", 999);
@@ -205,6 +221,8 @@ namespace
         change(plugin, p::spatialMode, 3);
         change(plugin, p::azimuth, -35);
         change(plugin, p::elevation, 80);
+        change(plugin, p::fixedPan, 1);
+        change(plugin, p::voicePan, -100);
         ramp.updateTargets(0);
         auto advance = [&](int samples)
         {
@@ -214,6 +232,7 @@ namespace
             return last;
         };
         const auto mid = advance(480);
+        require(near(mid.fixedPan, 0.5f) && near(mid.voicePan, -0.5f), "Rampa di posizione a 10 ms");
         require(near(mid.spatial, 0.5f) && near(mid.orbit, 0.5f) && near(mid.vertical, 0.5f)
                 && mid.ambisonic == 0 && std::abs(mid.azimuthDeg) < 0.001f
                 && std::abs(mid.elevationDeg - 40) < 0.001f, "Rampa spaziale");
@@ -228,6 +247,7 @@ namespace
         require(near(mid.character[0], 0.5f) && mid.character[1] == 0 && near(mid.character[2], 0.5f),
                 "Transizione Character");
         const auto end = advance(480);
+        require(end.fixedPan == 1 && end.voicePan == -1, "Posizione a 20 ms");
         require(end.width == 2 && end.motion == 1 && end.depth == 0 && end.monoSafe == 0
                 && end.mix == 0 && end.character[2] == 1, "Fine rampa a 20 ms");
         for (int division = 1; division <= 5; ++division)

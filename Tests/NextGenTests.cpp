@@ -120,11 +120,16 @@ namespace
         patch[p::azimuth] = 150;
         patch[p::elevation] = 55;
         patch[p::lfeSend] = 100;
+        patch[p::fixedPan] = 1;
+        patch[p::voicePan] = -100;
         instance.bank.apply(patch, false);
         instance.setRateAndBufferSizeDetails(rate, 128);
         instance.prepareToPlay(rate, 128);
         ParallaxEditor editor(instance);
         require(editor.findChildWithID("lfeSend")->getWantsKeyboardFocus(), "LFE non accessibile");
+        require(! editor.findChildWithID("fixedPan")->isEnabled()
+                && ! editor.findChildWithID("panLeft")->isEnabled()
+                && ! editor.findChildWithID("voicePan")->isVisible(), "Pan stereo sul bed multicanale");
         require(instance.getLatencySamples() == 0, "Latenza bed");
         juce::MidiBuffer midi;
         double power[10] {};
@@ -188,10 +193,12 @@ namespace
         waitUntil([&] { return b.performance.hasScene(0); });
         require(b.bank.current() == 0 && b.performance.recall(0) && b.bank.current() == 3, "Richiamo remoto");
         require(file.replaceWithText("<invalid/>"), "Test XML");
-        waitUntil([&] { return b.performance.status().contains("XML"); });
+        waitUntil([&] { return b.performance.status().state == p::SyncedScenes::State::invalidXml; });
+        require(b.performance.status().detail == file.getFileName(), "Nome file XML errato");
         require(b.performance.recall(0) && b.bank.current() == 3, "Perdita del preset valido");
         require(file.replaceWithText(p::Bank::encode(b.bank.factory(6))), "Nuova versione remota");
-        waitUntil([&] { return b.performance.status() == folder.getFileName(); });
+        waitUntil([&] { return b.performance.status().state == p::SyncedScenes::State::synced; });
+        require(b.performance.status().detail == folder.getFileName(), "Nome cartella sincronizzata errato");
         require(b.bank.current() == 3 && b.performance.recall(0) && b.bank.current() == 6, "Aggiornamento remoto");
         require(b.performance.store(1), "Salvataggio prima della disconnessione");
         a.performance.connectFolder({});

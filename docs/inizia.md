@@ -1,6 +1,10 @@
 # Parallax per Windows x64
 
-Nella 1.1 premi **Live / I/O** a destra per mostrare i [controlli avanzati, le scene e le connessioni](live.md). Premi **Misuratori** per tornare alla vista iniziale.
+Con l'ingranaggio **IT / EN** in alto a destra puoi passare dall'italiano all'inglese. La lingua resta memorizzata per le aperture successive.
+
+Per fermare la voce su un lato, premi **Solo L** o **Solo R** in **Spazio e uscita**. Premi **Centro** per sentirla su entrambi i lati o trascina il punto per regolare la posizione. Per tornare al movimento precedente disattiva **Posizione fissa**. Il percorso fino all'ascoltatore deve essere stereo.
+
+Premi **Live / I/O** a destra per mostrare i [controlli avanzati, le scene e le connessioni](live.md). Premi **Misuratori** per tornare alla vista iniziale.
 
 Estrai tutto lo ZIP in una cartella. Se aggiorni una versione precedente, chiudi le applicazioni che usano il plugin e conserva una copia della vecchia versione. Scegli un solo percorso per elaborare la voce.
 
@@ -19,7 +23,7 @@ Nell’archivio Voicemeeter la DLL e la cartella `Voicemeeter` sono nella radice
 5. In Discord scegli **Voicemeeter Out B1** come ingresso e le cuffie come uscita. Disattiva **Bypass System Audio Input Processing** nelle impostazioni vocali avanzate e rientra in chiamata. Il client deve trasmettere la voce in stereo.
 6. Lascia Banana attivo. Chiudi gli editor e parla per otto secondi. Chi ascolta in cuffia dovrebbe sentire la voce andare da destra a sinistra e tornare a destra ogni quattro secondi. Per fermare il movimento, disattiva Full Auto Pan nel filtro e salva.
 
-Per B2 usa il profilo e il dispositivo corrispondenti. Consulta la [guida dettagliata](https://github.com/ImHisako/Parallax-Pseudo-Stereo/blob/v1.0.0/docs/voicemeeter.md) per esportare le regolazioni dalla DLL.
+Per B2 usa il profilo e il dispositivo corrispondenti. Consulta la [guida dettagliata](https://github.com/ImHisako/Parallax-Pseudo-Stereo/blob/v1.2.0/docs/voicemeeter.md) per esportare le regolazioni dalla DLL.
 
 ## Altri percorsi nell’archivio completo
 
