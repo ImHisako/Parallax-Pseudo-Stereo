@@ -3,6 +3,8 @@ name: Parallax - release
 on:
   push:
     tags: ['v*.*.*', 'driver-v*.*.*']
+    branches: [main]
+    paths: ['.github/driver-release.txt']
 
 permissions:
   actions: read
@@ -21,13 +23,24 @@ jobs:
       - name: Recupera la build riuscita dello stesso commit su main
         run: |
           set -euo pipefail
-          [[ "$GITHUB_REF_NAME" =~ ^(driver-)?v[0-9]+\.[0-9]+\.[0-9]+$ ]]
-          run=$(gh run list --workflow build.yml --commit "$GITHUB_SHA" --branch main \
+          tag=$GITHUB_REF_NAME
+          sha=$GITHUB_SHA
+          if [[ "$GITHUB_REF" == refs/heads/main ]]; then
+            # Ripeti il confezionamento di un tag driver già esistente, senza spostarlo.
+            tag=$(gh api "repos/$GH_REPO/contents/.github/driver-release.txt?ref=$GITHUB_SHA" \
+              --jq '.content' | base64 -d | tr -d '\r')
+            [[ "$tag" =~ ^driver-v[0-9]+\.[0-9]+\.[0-9]+$ ]]
+            sha=$(gh api "repos/$GH_REPO/commits/$tag" --jq '.sha')
+            [[ "$sha" =~ ^[0-9a-f]{40}$ ]]
+          fi
+          [[ "$tag" =~ ^(driver-)?v[0-9]+\.[0-9]+\.[0-9]+$ ]]
+          echo "RELEASE_TAG=$tag" >> "$GITHUB_ENV"
+          run=$(gh run list --workflow build.yml --commit "$sha" --branch main \
             --event push --limit 1 --json databaseId,conclusion \
             --jq '.[0] | select(.conclusion == "success") | .databaseId')
-          [[ "$run" =~ ^[0-9]+$ ]] || { echo "::error::Manca una build riuscita su main per $GITHUB_SHA"; exit 1; }
+          [[ "$run" =~ ^[0-9]+$ ]] || { echo "::error::Manca una build riuscita su main per $sha"; exit 1; }
           artifact=Parallax-release-windows-x64
-          if [[ "$GITHUB_REF_NAME" == driver-* ]]; then
+          if [[ "$tag" == driver-* ]]; then
             artifact=Parallax-Stereo-Mic-x64-TEMPORARY-UNSIGNED
           fi
           gh run download "$run" --name "$artifact" --dir release
@@ -51,24 +64,37 @@ jobs:
             --notes-file notes.md "${files[@]}" SHA256SUMS.txt
 
       - name: Verifica il driver temporaneo e pubblica una pre-release separata
-        if: startsWith(github.ref_name, 'driver-v')
+        if: startsWith(env.RELEASE_TAG, 'driver-v')
         working-directory: release
         run: |
           set -euo pipefail
-          version=${GITHUB_REF_NAME#driver-v}
+          version=${RELEASE_TAG#driver-v}
+          find . -type f -printf '%P\n' | sort | tee -a "$GITHUB_STEP_SUMMARY"
           files=(ParallaxMic.sys ParallaxMic.inf ParallaxMic.cat ParallaxMicDev.exe
                  ParallaxRemoveMic.exe LICENSE-Microsoft.txt LICENSE README.md)
-          for file in "${files[@]}"; do test -s "$file"; done
+          # Windows ammette nomi con maiuscole diverse, Linux li distingue.
+          for file in "${files[@]}"; do
+            mapfile -d '' matches < <(find . -maxdepth 1 -type f -iname "$file" -print0)
+            if [[ ${#matches[@]} -ne 1 || ! -s "${matches[0]:-}" ]]; then
+              echo "::error::File assente, vuoto o ambiguo: $file"
+              exit 1
+            fi
+            if [[ "${matches[0]}" != "./$file" ]]; then
+              echo "::notice::Nome normalizzato da ${matches[0]} a $file"
+              mv -- "${matches[0]}" "$file"
+            fi
+          done
           iconv -f UTF-16 -t UTF-8 ParallaxMic.inf | tr -d '\r' > driver.txt
-          [[ "$(awk -F', *' '/^DriverVer[[:space:]]*=/ {print $2}' driver.txt)" == "$version.0" ]]
-          grep -F 'Parallax\StereoMicDev' driver.txt
-          grep -F 'AddService=ParallaxMicDev,' driver.txt
+          actual=$(awk -F', *' '/^DriverVer[[:space:]]*=/ {print $2}' driver.txt)
+          [[ "$actual" == "$version.0" ]] || { echo "::error::DriverVer $actual, atteso $version.0"; exit 1; }
+          grep -F 'Parallax\StereoMicDev' driver.txt || { echo "::error::ID hardware temporaneo assente"; exit 1; }
+          grep -F 'AddService=ParallaxMicDev,' driver.txt || { echo "::error::Servizio temporaneo assente"; exit 1; }
           archive="Parallax-Stereo-Mic-$version-x64-TEMPORARY-UNSIGNED.zip"
           python3 -m zipfile -c "$archive" "${files[@]}"
           unzip -tq "$archive"
           sha256sum "$archive" > SHA256SUMS.txt
           tr -d '\r' < README.md | sed '/^## /,$d' > notes.md
-          echo "[Guida alla prova e alla rimozione]($GITHUB_SERVER_URL/$GH_REPO/blob/$GITHUB_REF_NAME/Driver/README.md)" >> notes.md
-          gh release create "$GITHUB_REF_NAME" --verify-tag --prerelease --latest=false \
+          echo "[Guida alla prova e alla rimozione]($GITHUB_SERVER_URL/$GH_REPO/blob/$RELEASE_TAG/Driver/README.md)" >> notes.md
+          gh release create "$RELEASE_TAG" --verify-tag --prerelease --latest=false \
             --title "Parallax Stereo Mic $version · Windows x64 · TEMPORARY-UNSIGNED" \
             --notes-file notes.md "$archive" SHA256SUMS.txt
