@@ -210,6 +210,28 @@ namespace
         require(list->isVisible() && list->keyPressed(juce::KeyPress(juce::KeyPress::escapeKey))
                 && ! list->isVisible() && instance.bank.current() < 0, "Annullamento del menu");
 
+        const auto closeWithClick = [&](int x)
+        {
+            const auto before = instance.bank.capture();
+            const auto selected = browser->getSelectedId();
+            browser->showPopup();
+            require(list->isVisible(), "Riapertura del menu preset");
+            const juce::Point<float> point(float(x), browser->getHeight() / 2.0f);
+            const auto now = juce::Time::getCurrentTime();
+            const juce::MouseEvent event(juce::Desktop::getInstance().getMainMouseSource(), point,
+                                         juce::ModifierKeys::leftButtonModifier, 1, 0, 0, 0, 0,
+                                         browser, browser, now, point, now, 1, false);
+            browser->mouseDown(event);
+            browser->mouseUp(event);
+            require(! list->isVisible() && ! browser->isPopupActive()
+                    && browser->getSelectedId() == selected && instance.bank.capture() == before,
+                    "Il secondo clic deve chiudere il menu senza modifiche");
+        };
+        closeWithClick(30);
+        closeWithClick(browser->getWidth() - 16);
+        auto* undo = editor.findChildWithID("undo");
+        require(undo && ! undo->isEnabled(), "Chiusura aggiunta alla cronologia");
+
         // Nessuna attesa o iterazione del message loop fra apertura e scelta.
         std::array<double, 128> times {};
         using Clock = std::chrono::steady_clock;
@@ -232,6 +254,7 @@ namespace
         require(list->keyPressed(juce::KeyPress(juce::KeyPress::downKey))
                 && list->keyPressed(juce::KeyPress(juce::KeyPress::returnKey))
                 && instance.bank.current() == 1, "Scelta da tastiera");
+        closeWithClick(30);
         require(editor.keyPressed(juce::KeyPress('Z', juce::ModifierKeys::commandModifier, 'Z'))
                 && instance.bank.current() == 0, "Annullamento del preset in un unico gesto");
     }

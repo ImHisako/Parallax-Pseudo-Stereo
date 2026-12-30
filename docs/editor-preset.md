@@ -2,7 +2,7 @@
 
 ## Ascolto e confronti
 
-Il selettore dei preset apre una lista interna all'editor. Un clic su una riga applica subito i parametri, anche partendo da **Personalizzato**. Puoi usare le frecce e Invio per scegliere o Esc per chiudere. Il motore mantiene le rampe di transizione per evitare click. Il test `editor_presets` misura 128 selezioni dalla chiamata della riga all'aggiornamento dei parametri, esclusi il mouse fisico e il ridisegno.
+Il selettore dei preset apre una lista interna all'editor. Un secondo clic su **Personalizzato**, sul nome del preset o sulla freccia chiude la lista lasciando intatte le regolazioni e la cronologia. Un clic su una riga applica subito i parametri. Puoi usare le frecce e Invio per scegliere o Esc per chiudere. Il motore mantiene le rampe di transizione per evitare click. Il test `editor_presets` misura 128 selezioni dalla chiamata della riga all'aggiornamento dei parametri, esclusi il mouse fisico e il ridisegno.
 
 Il menu in alto contiene Init e i sette [preset di fabbrica](../Presets/Factory.xml). Con Init si torna ai valori iniziali. Quando i controlli differiscono da quelli di fabbrica il menu indica Personalizzato. Apri e Salva gestiscono un file XML v3 con tutti i 36 parametri, compresi i [controlli spaziali](spaziale.md). I preset v1 e v2 si aprono in Stereo. I preset v1 recuperano anche [Full Auto Pan](microfono.md) spento. I valori vengono controllati prima di applicare il file. I messaggi di stato appaiono sotto Acquisisci riferimento.
 

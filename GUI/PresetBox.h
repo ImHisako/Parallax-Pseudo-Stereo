@@ -8,6 +8,14 @@
 class ParallaxPresetBox final : public juce::ComboBox
 {
 public:
+    ParallaxPresetBox()
+    {
+        // Il focus deve restare sulla lista fino a mouseDown, altrimenti il
+        // secondo clic la chiude per perdita di focus e subito dopo la riapre.
+        setMouseClickGrabsKeyboardFocus(false);
+        setInterceptsMouseClicks(true, false);
+    }
+
     class List final : public juce::Component
     {
     public:
@@ -46,6 +54,14 @@ public:
             focus(std::max(0, selected));
         }
 
+        void close()
+        {
+            const bool restore = hasKeyboardFocus(true);
+            setVisible(false);
+            box.hidePopup();
+            if (restore && box.isShowing()) box.grabKeyboardFocus();
+        }
+
         void paint(juce::Graphics& g) override
         {
             g.setColour(parallax::ui::line);
@@ -76,14 +92,6 @@ public:
             if (isShowing()) rows[size_t(i)].grabKeyboardFocus();
         }
 
-        void close()
-        {
-            const bool restore = hasKeyboardFocus(true);
-            setVisible(false);
-            box.hidePopup();
-            if (restore && box.isShowing()) box.grabKeyboardFocus();
-        }
-
         void choose(int i)
         {
             close();
@@ -98,6 +106,14 @@ public:
     void showPopup() override
     {
         if (isEnabled()) list.open();
+    }
+
+    void mouseDown(const juce::MouseEvent& event) override
+    {
+        if (list.isVisible() && ! event.mods.isPopupMenu())
+            list.close();
+        else
+            juce::ComboBox::mouseDown(event);
     }
 
     List list { *this };
