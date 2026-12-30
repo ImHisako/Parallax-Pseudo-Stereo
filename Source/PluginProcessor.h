@@ -3,6 +3,8 @@
 #include "DSP/ParameterSmoothing.h"
 #include "DSP/PseudoStereo.h"
 #include "MeterFeed.h"
+#include "Performance.h"
+#include "DSP/SpeakerBed.h"
 #include "Presets/Bank.h"
 #include <limits>
 
@@ -40,6 +42,12 @@ public:
     void setStateInformation(const void*, int) override;
     parallax::State parameters { *this, nullptr, "ParallaxState", parallax::makeLayout() };
     parallax::Bank bank { parameters };
+    parallax::Performance performance { bank };
+    float inputTilt() const noexcept
+    {
+        const auto ratio = bandRatio.load(std::memory_order_relaxed);
+        return ratio > 0 ? std::clamp(10.0f * std::log10(ratio), -12.0f, 12.0f) : 0;
+    }
     parallax::MeterFeed& meters() noexcept { return *feed; }
     float inputRatio() const noexcept
     {
@@ -60,6 +68,9 @@ private:
     void render(juce::AudioBuffer<float>&, bool bypassed);
     parallax::PseudoStereo stereo;
     parallax::AmbisonicEncoder encoder;
+    parallax::SpeakerBed bed;
+    std::array<int, 10> channelMap {};
+    std::atomic<float> bandRatio { 0 };
     std::unique_ptr<parallax::MeterFeed> feed = std::make_unique<parallax::MeterFeed>();
     parallax::ParameterSmoothing smoothing { parameters };
     static_assert(std::atomic<float>::is_always_lock_free);

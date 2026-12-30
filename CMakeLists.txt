@@ -51,6 +51,12 @@ target_sources(Parallax PRIVATE
     DSP/Fourier.h
     DSP/Controls.h
     DSP/WidthAssistant.h
+    DSP/ParametricStereo.h
+    DSP/SpeakerBed.h
+    Presets/SyncedScenes.h
+    Source/Performance.cpp
+    Source/Performance.h
+    DSP/StereoWeights.h
     DSP/Correlation.h
     DSP/Motion.h
     DSP/SideHighPass.h
@@ -69,7 +75,7 @@ target_compile_definitions(Parallax PUBLIC
     JUCE_WEB_BROWSER=0
     JUCE_USE_CURL=0
     JUCE_VST3_CAN_REPLACE_VST2=0)
-target_link_libraries(Parallax PRIVATE juce::juce_audio_utils juce::juce_dsp
+target_link_libraries(Parallax PRIVATE juce::juce_audio_utils juce::juce_dsp juce::juce_osc
     PUBLIC juce::juce_recommended_config_flags)
 
 # JUCE copia i plugin, mentre Standalone è un'applicazione.

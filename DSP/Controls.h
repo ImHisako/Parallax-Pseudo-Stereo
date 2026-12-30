@@ -20,5 +20,6 @@ namespace parallax
         float fullAutoPan = 0, panDepth = 1, panReverse = 0;
         float spatial = 0, orbit = 0, vertical = 0, ambisonic = 0;
         float azimuthDeg = 35, elevationDeg = 0;
+        float neuralStereo = 0, artifactGuard = 0, liveMode = 0, tiltGain = 1, lfeSend = 0;
     };
 }

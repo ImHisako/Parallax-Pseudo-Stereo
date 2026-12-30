@@ -1,5 +1,7 @@
 # Parallax per Windows x64
 
+Nella 1.1 premi **Live / I/O** a destra per mostrare i [controlli avanzati, le scene e le connessioni](live.md). Premi **Misuratori** per tornare alla vista iniziale.
+
 Estrai tutto lo ZIP in una cartella. Se aggiorni una versione precedente, chiudi le applicazioni che usano il plugin e conserva una copia della vecchia versione. Scegli un solo percorso per elaborare la voce.
 
 ## Audio in cuffia dalla versione 1.1

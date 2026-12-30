@@ -55,16 +55,16 @@ namespace
             for (int k = 0; k < p::count; ++k)
                 require(close(saved[k], snapshot[k]), p::definitions[k].id);
             const auto copy = saved;
-            for (int version : { 1, 2 })
+            for (int version : { 1, 2, 3 })
             {
                 auto legacy = juce::parseXML(xml);
                 legacy->setAttribute("version", version);
-                for (int k = version == 1 ? p::fullAutoPan : p::spatialMode; k < p::count; ++k)
+                for (int k = version == 1 ? p::fullAutoPan : version == 2 ? p::spatialMode : p::neuralStereo; k < p::count; ++k)
                     legacy->removeAttribute(p::definitions[k].id);
                 saved[p::spatialMode] = 4;
                 require(p::Bank::decode(legacy->toString(), saved) && saved == copy, "Preset non migrato");
             }
-            for (auto invalid : { xml.replace("width=", "missing="), xml.replace("version=\"3\"", "version=\"9\""),
+            for (auto invalid : { xml.replace("width=", "missing="), xml.replace("version=\"4\"", "version=\"9\""),
                                   xml.replace("width=\"", "width=\"nan"), xml.replace("width=\"", "width=\"999") })
                 require(! p::Bank::decode(invalid, saved) && saved == copy, "Preset non valido accettato");
         }
@@ -307,7 +307,8 @@ namespace
             if (i >= p::curve0 && i <= p::curve7) continue;
             auto* control = get(p::definitions[i].id);
             auto* tip = dynamic_cast<juce::SettableTooltipClient*>(control);
-            require(control->getWantsKeyboardFocus() && control->getExplicitFocusOrder() > 0
+            const bool focus = i == p::lfeSend ? ! control->isEnabled() : control->getWantsKeyboardFocus();
+            require(focus && control->getExplicitFocusOrder() > 0
                     && control->hasFocusOutline() && tip && tip->getTooltip().isNotEmpty(),
                     p::definitions[i].id);
         }
@@ -358,6 +359,24 @@ namespace
         editor.setVisible(true);
         #endif
         require(destination.createDirectory().wasOk(), "Cartella anteprime");
+        auto* panel = dynamic_cast<juce::TextButton*>(get("livePanel"));
+        require(panel && ! get("neuralStereo")->isVisible(), "Pannello Live iniziale");
+        panel->setToggleState(true, juce::dontSendNotification);
+        click("livePanel");
+        require(get("neuralStereo")->isVisible() && ! meters->isVisible(), "Apertura Live");
+        click("store1");
+        require(instance.performance.hasScene(0), "Scena non memorizzata");
+        {
+            const auto view = editor.createComponentSnapshot(editor.getLocalBounds());
+            juce::FileOutputStream stream(destination.getChildFile("Parallax-Live.png"));
+            stream.setPosition(0);
+            stream.truncate();
+            require(stream.openedOk() && juce::PNGImageFormat().writeImageToStream(view, stream),
+                    "Anteprima Live non salvata");
+        }
+        panel->setToggleState(false, juce::dontSendNotification);
+        click("livePanel");
+        require(! get("neuralStereo")->isVisible() && meters->isVisible(), "Chiusura Live");
         for (int w : { 832, 1040, 1664 })
         {
             editor.setSize(w, w * 9 / 13);

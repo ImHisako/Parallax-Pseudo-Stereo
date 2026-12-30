@@ -10,7 +10,8 @@ namespace parallax
                monoSafe, mix, outputGain, rateSync, shape, phaseOffset, humanize, oneShot,
                trigger, lowMotion, highMotion, monoCheck, curve0, curve1, curve2, curve3,
                curve4, curve5, curve6, curve7, autoMode, referenceMatch, referenceDb,
-               fullAutoPan, panDepth, panReverse, spatialMode, azimuth, elevation, count };
+               fullAutoPan, panDepth, panReverse, spatialMode, azimuth, elevation,
+               neuralStereo, artifactGuard, liveMode, referenceTilt, lfeSend, count };
 
     struct Definition
     {
@@ -57,7 +58,12 @@ namespace parallax
         { "panReverse",        "Reverse",            "Reverse", "",    0,       1, 1,      0 },
         { "spatialMode",       "Spatial Mode",       "Spatial", "",    0,       4, 1,      0 },
         { "azimuth",           "Azimuth",            "Azimuth", "deg",-180,   180, 1,     35 },
-        { "elevation",         "Elevation",          "Elev",    "deg", -90,    90, 1,      0 }
+        { "elevation",         "Elevation",          "Elev",    "deg", -90,    90, 1,      0 },
+        { "neuralStereo",      "Neural Stereo",      "Neural",  "",    0,      1, 1,      0 },
+        { "artifactGuard",     "Artifact Guard",     "Guard",   "",    0,      1, 1,      0 },
+        { "liveMode",          "Live Mode",          "Live",    "",    0,      1, 1,      0 },
+        { "referenceTilt",     "Reference Tilt",     "RefTilt", "dB", -12,    12, 0.1f,   0 },
+        { "lfeSend",           "LFE Send",           "LFE",     "%",   0,    100, 1,      0 }
     }};
 
     using State = juce::AudioProcessorValueTreeState;

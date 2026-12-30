@@ -29,7 +29,8 @@ namespace
         "oneShot", "trigger", "lowMotion", "highMotion", "monoCheck", "curve0", "curve1",
         "curve2", "curve3", "curve4", "curve5", "curve6", "curve7", "autoMode",
         "referenceMatch", "referenceDb", "fullAutoPan", "panDepth", "panReverse",
-        "spatialMode", "azimuth", "elevation"
+        "spatialMode", "azimuth", "elevation", "neuralStereo", "artifactGuard", "liveMode",
+        "referenceTilt", "lfeSend"
     };
     static_assert(std::size(ids) == p::count);
 
@@ -88,7 +89,7 @@ namespace
         juce::MemoryBlock state;
         plugin.getStateInformation(state);
         const auto xml = juce::AudioProcessor::getXmlFromBinary(state.getData(), int(state.getSize()));
-        require(xml && xml->hasTagName("ParallaxState") && xml->getIntAttribute("version") == 5,
+        require(xml && xml->hasTagName("ParallaxState") && xml->getIntAttribute("version") == 6,
                 "Schema dello stato cambiato");
         reopened.setStateInformation(state.getData(), int(state.getSize()));
         const auto patch = reopened.bank.capture();

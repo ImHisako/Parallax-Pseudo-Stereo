@@ -29,7 +29,7 @@ namespace
     public:
         void prepare(int mode)
         {
-            spatial = mode != 0;
+            spatial = mode == 3 || mode == 4;
            #if defined(PARALLAX_CORE_ONLY)
             processor.prepare(rate);
             c.width = 1.45f;
@@ -44,12 +44,20 @@ namespace
             c.spatial = spatial ? 1 : 0;
             c.orbit = c.vertical = mode == 3 ? 1 : 0;
             c.ambisonic = mode == 4 ? 1 : 0;
+            c.neuralStereo = c.artifactGuard = c.autoMode = mode >= 5 ? 1 : 0;
+            c.liveMode = mode == 6 ? 1 : 0;
            #else
             processor.setCurrentProgram(4);
-            processor.parameters.getParameter("spatialMode")->setValueNotifyingHost(mode * 0.25f);
+            processor.parameters.getParameter("spatialMode")->setValueNotifyingHost(spatial ? mode * 0.25f : 0);
+            if (mode >= 5)
+            {
+                for (auto id : { "neuralStereo", "artifactGuard", "autoMode" })
+                    processor.parameters.getParameter(id)->setValueNotifyingHost(1);
+                processor.parameters.getParameter("liveMode")->setValueNotifyingHost(mode == 6 ? 1 : 0);
+            }
             processor.setRateAndBufferSizeDetails(rate, frames);
             processor.prepareToPlay(rate, frames);
-            if (processor.getLatencySamples() != 0 || (! spatial && processor.getCurrentProgram() != 4))
+            if (processor.getLatencySamples() != 0 || (mode == 0 && processor.getCurrentProgram() != 4))
                 throw std::runtime_error("Configurazione del profilo errata");
            #endif
         }
@@ -196,8 +204,10 @@ int main(int argc, char** argv)
                   << juce::SystemStats::getOperatingSystemName().toStdString();
        #endif
         const std::string_view option = argc > 1 ? argv[1] : "";
-        const int mode = option == "--8d" ? 3 : option == "--ambisonics" ? 4 : 0;
-        if (argc > 2 || (argc > 1 && mode == 0)) throw std::runtime_error("ParallaxProfile [--8d|--ambisonics]");
+        const int mode = option == "--8d" ? 3 : option == "--ambisonics" ? 4
+                       : option == "--neural" ? 5 : option == "--live" ? 6 : 0;
+        if (argc > 2 || (argc > 1 && mode == 0))
+            throw std::runtime_error("ParallaxProfile [--8d|--ambisonics|--neural|--live]");
         std::cout << " / 48000 Hz / 128 samples / Synth Pad " << option << " / editor closed / offline\n";
         profile(1, false, mode);
         profile(20, false, mode);

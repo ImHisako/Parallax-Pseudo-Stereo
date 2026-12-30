@@ -1,5 +1,7 @@
 # Parallax 1.1.0 · In sviluppo
 
+**Live / I/O** aggiunge Neural Stereo, Artifact Guard, Live Mode, quattro scene, comandi MIDI e OSC locali e sincronizzazione tramite cartella cloud. Reference Match acquisisce anche il bilanciamento stereo per banda. I bus 5.1 e 7.1.2 consentono il posizionamento su diffusori, con LFE opzionale.
+
 Il selettore **Spatial Mode** aggiunge il posizionamento binaurale 3D, le orbite 4D e 8D e l'ascolto Ambisonics con HRTF parametrica. Gli host che negoziano bus AmbiX del primo ordine possono anche codificare e decodificare quattro canali. Le sessioni della 1.0 e i preset XML precedenti si aprono in Stereo.
 
 # Parallax 1.0.0

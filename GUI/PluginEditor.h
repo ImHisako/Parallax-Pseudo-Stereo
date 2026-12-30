@@ -22,6 +22,10 @@ private:
     void showVoicemeeterMenu();
     void chooseFile(bool save);
     void learnReference();
+    void showLivePanel(bool);
+    void chooseMidi();
+    void chooseSyncFolder();
+    void updateConnections();
     void addParameter(parallax::Key);
     void paintSpace(juce::Graphics&);
     int rowY(parallax::Key, int) const noexcept;
@@ -34,7 +38,12 @@ private:
     juce::TextButton voicemeeter { "Voicemeeter" };
     juce::TextButton open { "Apri" }, save { "Salva" }, a { "A" }, b { "B" }, copy { "A > B" },
                      undo { "Annulla" }, redo { "Ripeti" }, learn { "Acquisisci riferimento" };
-    juce::Label status;
+    juce::Label status, syncStatus;
+    juce::TextButton livePanel { "Live / I/O" }, midiInput { "Scegli MIDI" }, osc { "Avvia OSC" },
+                     sync { "Cloud..." };
+    juce::TextEditor oscPort;
+    std::array<juce::TextButton, 4> sceneButtons, storeButtons;
+    int bedChannels = 0;
     std::array<std::unique_ptr<juce::Component>, parallax::count> controls;
     std::array<std::unique_ptr<State::SliderAttachment>, parallax::count> sliders;
     std::array<std::unique_ptr<State::ComboBoxAttachment>, parallax::count> choices;

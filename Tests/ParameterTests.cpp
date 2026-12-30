@@ -69,7 +69,7 @@ namespace
         ParallaxProcessor source, restored;
         const float values[] = { 180, 90, 0.63f, 42, 2, 222, 38, 0, 15, -12, 4,
                                  4, 225, 42, 1, 1, 15, 65, 1, -92, 40, 20, -32, 0, 30, -85, 95,
-                                 1, 1, -19.5f, 1, 80, 1, 3, -120, 27 };
+                                 1, 1, -19.5f, 1, 80, 1, 3, -120, 27, 1, 1, 1, 4.5f, 65 };
         static_assert(std::size(values) == p::count);
         for (int i = 0; i < p::count; ++i)
             change(source, static_cast<p::Key>(i), values[i]);
@@ -155,6 +155,21 @@ namespace
         }
         change(restored, p::width, 33);
         xml->setAttribute("version", 5);
+        invalid(*xml);
+        auto v5 = juce::ValueTree::fromXml(*xml);
+        for (int i = p::neuralStereo; i < p::count; ++i)
+            v5.removeChild(v5.getChildWithProperty("id", p::definitions[i].id), nullptr);
+        change(restored, p::neuralStereo, 1);
+        juce::AudioProcessor::copyXmlToBinary(*v5.createXml(), state);
+        restored.setStateInformation(state.getData(), int(state.getSize()));
+        for (int i = 0; i < p::count; ++i)
+        {
+            const auto& d = p::definitions[i];
+            require(near(restored.parameters.getRawParameterValue(d.id)->load(),
+                         i < p::neuralStereo ? values[i] : d.initial), "Migrazione v5 non riuscita");
+        }
+        change(restored, p::width, 33);
+        xml->setAttribute("version", 6);
         xml->getFirstChildElement()->setAttribute("value", "nan");
         invalid(*xml);
         xml->getFirstChildElement()->setAttribute("value", 999);

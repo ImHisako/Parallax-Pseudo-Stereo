@@ -4,6 +4,7 @@
 #include "Controls.h"
 #include "Correlation.h"
 #include "Motion.h"
+#include "ParametricStereo.h"
 #include "Spatial.h"
 #include "WidthAssistant.h"
 #include <algorithm>
@@ -102,6 +103,7 @@ namespace parallax
             oscillator.prepare(rate);
             spatial.prepare(rate);
             assistant.prepare(rate);
+            parametric.prepare(rate);
             release = static_cast<float>(1.0 - std::exp(-1.0 / (0.050 * rate)));
             sideTrim = outputTrim = 1.0f;
             scene = {};
@@ -152,13 +154,15 @@ namespace parallax
             if (space < 1)
             {
                 classicActive = true;
-                const bool needSpectrum = fullPan < 1 && (c.transientPreserve > 0 || c.autoMode > 0);
+                const bool needSpectrum = fullPan < 1 && c.liveMode < 1
+                    && (c.transientPreserve > 0 || c.autoMode > 0 || c.neuralStereo > 0);
                 const auto allowed = analysis.process(mid, original, c.transientPreserve, needSpectrum);
                 // Rimuovere i bassi prima della modulazione evita di
                 // trasportarli sopra il taglio con un movimento veloce.
                 const float movingLow = movingBass.process(allowed[0], c.bassMonoHz);
-                const float spread = bands[0].process(allowed[0], c.character)
-                                   + bands[1].process(allowed[1], c.character)
+                const auto decorrelated = parametric.process(analysis, c, {
+                    bands[0].process(allowed[0], c.character), bands[1].process(allowed[1], c.character) });
+                const float spread = decorrelated[0] + decorrelated[1]
                                    + pan * (c.lowMotion * movingLow + c.highMotion * allowed[1]);
                 side = bass.process(spread, c.bassMonoHz);
             }
@@ -170,7 +174,7 @@ namespace parallax
             float colour = 0;
             if (space > 0)
             {
-                const float attack = analysis.spatialAttack(mid, space >= 1, c.autoMode > 0);
+                const float attack = analysis.spatialAttack(mid, space >= 1, c.autoMode > 0 && c.liveMode < 1);
                 const auto cues = spatial.process(mid, c, attack, field);
                 side = (1 - space) * side + space * cues.side;
                 colour = space * cues.mid * c.mix * std::min(c.width, 1.0f);
@@ -252,6 +256,7 @@ namespace parallax
             for (auto& band : bands) band.reset();
             bass.reset();
             movingBass.reset();
+            parametric.reset();
             classicActive = false;
         }
 
@@ -277,6 +282,7 @@ namespace parallax
         Motion oscillator;
         SpatialRenderer spatial;
         WidthAssistant assistant;
+        ParametricStereo parametric;
         bool ready = false, classicActive = false;
         float release = 0, sideTrim = 1, outputTrim = 1, bypass = 0, bypassStep = 0;
     };

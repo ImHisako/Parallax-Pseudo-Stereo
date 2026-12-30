@@ -13,7 +13,9 @@ bool ParallaxProcessor::isBusesLayoutSupported(const BusesLayout& layout) const
     const auto& input = layout.getMainInputChannelSet();
     const auto& output = layout.getMainOutputChannelSet();
     const bool source = input == juce::AudioChannelSet::mono() || input == juce::AudioChannelSet::stereo();
-    return (source && (output == juce::AudioChannelSet::stereo() || output.getAmbisonicOrder() == 1))
+    return (source && (output == juce::AudioChannelSet::stereo() || output.getAmbisonicOrder() == 1
+                      || output == juce::AudioChannelSet::create5point1()
+                      || output == juce::AudioChannelSet::create7point1point2()))
         || (input.getAmbisonicOrder() == 1 && output == juce::AudioChannelSet::stereo());
 }
 
@@ -23,6 +25,22 @@ void ParallaxProcessor::prepareToPlay(double sampleRate, int)
     smoothing.prepare(sampleRate);
     stereo.prepare(sampleRate);
     encoder.prepare(sampleRate);
+    bandRatio.store(0, std::memory_order_relaxed);
+    if (getTotalNumOutputChannels() >= 6)
+    {
+        using Set = juce::AudioChannelSet;
+        const auto layout = getChannelLayoutOfBus(false, 0);
+        const bool elevated = layout.size() == 10;
+        bed.prepare(sampleRate, elevated);
+        const Set::ChannelType channels[] {
+            Set::left, Set::right, Set::centre, Set::LFE,
+            elevated ? Set::leftSurroundSide : Set::leftSurround,
+            elevated ? Set::rightSurroundSide : Set::rightSurround,
+            Set::leftSurroundRear, Set::rightSurroundRear, Set::topSideLeft, Set::topSideRight
+        };
+        for (int i = 0; i < layout.size(); ++i)
+            channelMap[size_t(i)] = layout.getChannelIndexForType(channels[i]);
+    }
     feed->sampleRate.store(float(sampleRate), std::memory_order_release);
     meter.store(-2.0f, std::memory_order_relaxed);
     inputPowerRatio.store(-1.0f, std::memory_order_relaxed);
@@ -32,6 +50,8 @@ void ParallaxProcessor::reset()
 {
     stereo.reset();
     encoder.reset();
+    bed.reset();
+    bandRatio.store(0, std::memory_order_relaxed);
     meter.store(-2.0f, std::memory_order_relaxed);
     inputPowerRatio.store(-1.0f, std::memory_order_relaxed);
 }
@@ -72,6 +92,23 @@ void ParallaxProcessor::render(juce::AudioBuffer<float>& buffer, bool bypassed)
     const bool collect = feed->beginBlock();
     const bool moving = smoothing.isMoving();
     const auto fixed = moving ? parallax::Controls {} : smoothing.next();
+    if (outputs == 6 || outputs == 10)
+    {
+        auto* const* channels = buffer.getArrayOfWritePointers();
+        for (int i = 0; i < frames; ++i)
+        {
+            const auto out = bed.process(left[i], inputRight[i], moving ? smoothing.next() : fixed, bypassed);
+            for (int j = 0; j < outputs; ++j)
+                channels[channelMap[size_t(j)]][i] = out[size_t(j)];
+            if (collect) feed->push({out[0], out[1]}, {out[0], out[1]}, 1, 1);
+        }
+        if (collect)
+        {
+            feed->orbitTurns.store(bed.turns(), std::memory_order_relaxed);
+            feed->publish();
+        }
+        return;
+    }
     if (outputs == 4)
     {
         auto* z = buffer.getWritePointer(2);
@@ -134,6 +171,13 @@ void ParallaxProcessor::render(juce::AudioBuffer<float>& buffer, bool bypassed)
         feed->orbitTurns.store(stereo.spatialTurns(), std::memory_order_relaxed);
         feed->publish();
     }
+    const auto& lo = stereo.getAnalysis().band(0);
+    const auto& hi = stereo.getAnalysis().band(1);
+    // Rapporto fra le ampiezze stereo relative sopra e sotto 1,8 kHz.
+    const bool enough = std::min(lo.midPower, hi.midPower) > 1.e-7f
+                     && std::min(lo.sidePower, hi.sidePower) > 1.e-10f;
+    bandRatio.store(enough ? (hi.sidePower / hi.midPower) / (lo.sidePower / lo.midPower) : 0,
+                    std::memory_order_relaxed);
     inputPowerRatio.store(stereo.referenceRatio(), std::memory_order_relaxed);
     const auto reading = stereo.correlation();
     meter.store(reading.valid ? reading.value : -2.0f, std::memory_order_relaxed);

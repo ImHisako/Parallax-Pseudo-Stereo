@@ -15,6 +15,11 @@ namespace
     };
 
     constexpr Row rows[] {
+        { p::neuralStereo, 34, 109, 136, "Regola la decorrelazione con una rete locale a due bande." },
+        { p::artifactGuard, 176, 109, 136, "Attenua le code degli all-pass e i picchi laterali sugli attacchi." },
+        { p::liveMode, 564, 82, 125, "Usa gli inviluppi causali senza FFT del motore durante la performance." },
+        { p::referenceTilt, 34, 143, 278, "Bilanciamento del Side sopra e sotto 1,8 kHz con Reference Match." },
+        { p::lfeSend, 34, 195, 278, "Mandata filtrata al canale LFE delle uscite 5.1 e 7.1.2." },
         { p::monoCheck, 883, 19, 141, "Ascolta la media dei canali. Il goniometro resta in stereo." },
         { p::width, 34, 313, 278, "Regola la larghezza generata. A zero rimane il segnale di ingresso." },
         { p::mix, 34, 370, 278, "Miscela il segnale originale con il contributo laterale." },
@@ -113,6 +118,44 @@ ParallaxEditor::ParallaxEditor(ParallaxProcessor& owner)
     for (const auto& row : rows)
         addParameter(row.key);
     action(learn, "learn", "Usa il rapporto Side/Mid dell'ingresso stereo", [this] { learnReference(); });
+    livePanel.setClickingTogglesState(true);
+    action(livePanel, "livePanel", "Alterna misuratori e controlli Live", [this] {
+        showLivePanel(livePanel.getToggleState());
+    });
+    for (int i = 0; i < 4; ++i)
+    {
+        const auto number = juce::String(i + 1);
+        auto& store = storeButtons[size_t(i)];
+        auto& recall = sceneButtons[size_t(i)];
+        store.setButtonText("Salva " + number);
+        recall.setButtonText("Scena " + number);
+        action(store, ("store" + number).toRawUTF8(), "Sovrascrivi la scena con le impostazioni correnti",
+               [this, i] {
+                   if (! plugin.performance.store(i))
+                       status.setText("Salvataggio non disponibile", juce::dontSendNotification);
+               });
+        action(recall, ("scene" + number).toRawUTF8(), "Richiama la scena", [this, i] { plugin.performance.recall(i); });
+    }
+    action(midiInput, "midiInput", "Apri un ingresso MIDI locale o virtuale", [this] { chooseMidi(); });
+    action(sync, "sync", "Collega o scollega la cartella sincronizzata dei quattro preset Live",
+           [this] { chooseSyncFolder(); });
+    oscPort.setComponentID("oscPort");
+    oscPort.setTitle("Porta UDP per OSC locale");
+    oscPort.setInputRestrictions(5, "0123456789");
+    oscPort.setText(juce::String(plugin.performance.port() > 0 ? plugin.performance.port() : 9000));
+    oscPort.setColour(juce::TextEditor::backgroundColourId, u::field);
+    oscPort.setColour(juce::TextEditor::textColourId, u::text);
+    oscPort.setExplicitFocusOrder(++focusOrder);
+    addChildComponent(oscPort);
+    action(osc, "osc", "Ricevi OSC da 127.0.0.1 sulla porta scelta", [this] {
+        const int port = plugin.performance.port() ? 0 : oscPort.getText().getIntValue();
+        if ((! plugin.performance.port() && port == 0) || ! plugin.performance.listen(port))
+            status.setText("Porta OSC non disponibile", juce::dontSendNotification);
+        updateConnections();
+    });
+    syncStatus.setColour(juce::Label::textColourId, u::soft);
+    addChildComponent(syncStatus);
+    showLivePanel(false);
     status.setTitle("Stato");
     status.setColour(juce::Label::textColourId, u::soft);
     status.setText("Riferimento in dB Side/Mid", juce::dontSendNotification);
@@ -129,6 +172,71 @@ ParallaxEditor::ParallaxEditor(ParallaxProcessor& owner)
 }
 
 ParallaxEditor::~ParallaxEditor() { stopTimer(); }
+
+void ParallaxEditor::showLivePanel(bool show)
+{
+    livePanel.setButtonText(show ? "Misuratori" : "Live / I/O");
+    meters.setVisible(! show);
+    for (int i = p::neuralStereo; i < p::count; ++i)
+        controls[size_t(i)]->setVisible(show);
+    for (auto& b : sceneButtons) b.setVisible(show);
+    for (auto& b : storeButtons) b.setVisible(show);
+    for (auto* b : { &sync, &midiInput, &osc }) b->setVisible(show);
+    syncStatus.setVisible(show);
+    oscPort.setVisible(show);
+    if (show) updateConnections();
+    repaint();
+}
+
+void ParallaxEditor::updateConnections()
+{
+    const auto& perf = plugin.performance;
+    sync.setButtonText(perf.syncing() ? "Scollega" : "Cloud...");
+    oscPort.setEnabled(perf.port() == 0);
+    osc.setButtonText(perf.port() ? "Ferma OSC" : "Avvia OSC");
+    midiInput.setButtonText(perf.midiId().isEmpty() ? "Scegli MIDI..." : "MIDI  /  " + perf.midiName());
+}
+
+void ParallaxEditor::chooseMidi()
+{
+    const auto devices = juce::MidiInput::getAvailableDevices();
+    const auto current = plugin.performance.midiId();
+    juce::PopupMenu menu;
+    menu.addItem(1, "Disattivato", true, current.isEmpty());
+    for (int i = 0; i < devices.size(); ++i)
+        menu.addItem(i + 2, devices[i].name, true, devices[i].identifier == current);
+    if (devices.isEmpty()) menu.addSectionHeader("Nessun dispositivo MIDI");
+    const juce::Component::SafePointer<ParallaxEditor> safe(this);
+    menu.showMenuAsync(juce::PopupMenu::Options().withTargetComponent(midiInput),
+        [safe, devices](int choice)
+        {
+            if (! safe || ! choice) return;
+            const auto id = choice == 1 ? juce::String() : devices[choice - 2].identifier;
+            if (! safe->plugin.performance.selectMidi(id))
+                safe->status.setText("Ingresso MIDI non disponibile", juce::dontSendNotification);
+            safe->updateConnections();
+        });
+}
+
+void ParallaxEditor::chooseSyncFolder()
+{
+    if (plugin.performance.syncing())
+    {
+        plugin.performance.connectFolder({});
+        updateConnections();
+        return;
+    }
+    chooser = std::make_unique<juce::FileChooser>("Seleziona la cartella sincronizzata dei preset Live");
+    const juce::Component::SafePointer<ParallaxEditor> safe(this);
+    chooser->launchAsync(juce::FileBrowserComponent::openMode | juce::FileBrowserComponent::canSelectDirectories,
+        [safe](const juce::FileChooser& dialog)
+        {
+            if (! safe || dialog.getResult() == juce::File()) return;
+            if (! safe->plugin.performance.connectFolder(dialog.getResult()))
+                safe->status.setText("Sincronizzazione non disponibile", juce::dontSendNotification);
+            safe->updateConnections();
+        });
+}
 
 void ParallaxEditor::enableVoicemeeter()
 {
@@ -227,13 +335,16 @@ void ParallaxEditor::refresh()
     const auto patch = plugin.bank.capture();
     const int selected = int(patch[p::spatialMode]);
     const bool foaIn = plugin.getTotalNumInputChannels() == 4;
-    const bool foaOut = plugin.getTotalNumOutputChannels() == 4;
-    if (mode != selected || decode != foaIn || encode != foaOut)
+    const auto out = plugin.getTotalNumOutputChannels();
+    const int bed = out >= 6 ? out : 0;
+    const bool foaOut = out == 4;
+    if (mode != selected || decode != foaIn || encode != foaOut || bedChannels != bed)
     {
         mode = selected;
         decode = foaIn;
         encode = foaOut;
-        spatial = mode != 0 || decode || encode;
+        bedChannels = bed;
+        spatial = mode != 0 || decode || encode || bed != 0;
         for (auto k : { p::motion, p::panDepth, p::shape, p::phaseOffset, p::lowMotion,
                         p::highMotion, p::humanize, p::oneShot, p::trigger })
             controls[k]->setVisible(! spatial);
@@ -249,15 +360,24 @@ void ParallaxEditor::refresh()
     const bool fullPan = ! spatial && patch[p::fullAutoPan] > 0;
     for (auto k : { p::width, p::motion, p::transientPreserve, p::monoSafe, p::phaseOffset,
                     p::lowMotion, p::highMotion, p::autoMode, p::referenceMatch, p::referenceDb })
-        controls[k]->setEnabled(! fullPan && ! encode);
+        controls[k]->setEnabled(! fullPan && ! encode && ! bed);
     for (auto k : { p::rate, p::rateSync, p::panReverse })
         controls[k]->setEnabled(! spatial || rotating);
     controls[p::depth]->setEnabled(! fullPan && (! spatial || mode == 3));
+    controls[p::neuralStereo]->setEnabled(! spatial && ! fullPan);
+    controls[p::artifactGuard]->setEnabled(! spatial && ! fullPan);
+    controls[p::referenceTilt]->setEnabled(! spatial && ! fullPan);
+    controls[p::lfeSend]->setEnabled(bed != 0);
     controls[p::fullAutoPan]->setEnabled(! spatial);
     controls[p::character]->setEnabled(! fullPan && ! spatial);
-    controls[p::bassMono]->setEnabled(! fullPan && (! encode || rotating));
-    controls[p::monoCheck]->setEnabled(! encode);
-    learn.setEnabled(! fullPan && ! encode && ! decode);
+    controls[p::bassMono]->setEnabled(! fullPan && ((! encode && ! bed) || rotating));
+    controls[p::monoCheck]->setEnabled(! encode && ! bed);
+    learn.setEnabled(! fullPan && ! encode && ! decode && ! bed);
+    if (livePanel.getToggleState())
+    {
+        for (int i = 0; i < 4; ++i) sceneButtons[size_t(i)].setEnabled(plugin.performance.hasScene(i));
+        syncStatus.setText(plugin.performance.status(), juce::dontSendNotification);
+    }
     const int active = edits.active();
     a.setToggleState(active == 0, juce::dontSendNotification);
     b.setToggleState(active == 1, juce::dontSendNotification);
@@ -348,6 +468,7 @@ void ParallaxEditor::learnReference()
     auto patch = plugin.bank.capture();
     patch[p::referenceDb] = juce::jlimit(-42.0f, 0.0f, db);
     patch[p::referenceMatch] = 1;
+    patch[p::referenceTilt] = plugin.inputTilt();
     edits.apply(patch);
     status.setText("Riferimento acquisito", juce::dontSendNotification);
 }
@@ -385,6 +506,17 @@ void ParallaxEditor::resized()
         else if (key == p::spatialMode) place(*controls[key], row.x, row.y, row.w, 29);
         else place(*controls[key], row.x, rowY(key, row.y) + 21, row.w, 29);
     }
+    place(livePanel, 884, 275, 121, 30);
+    for (int i = 0; i < 4; ++i)
+    {
+        place(sceneButtons[size_t(i)], 359 + 84 * i, 125, 78, 35);
+        place(storeButtons[size_t(i)], 359 + 84 * i, 166, 78, 29);
+    }
+    place(sync, 359, 207, 108, 34);
+    place(syncStatus, 471, 207, 217, 34);
+    place(midiInput, 737, 111, 268, 34);
+    place(oscPort, 737, 202, 97, 34);
+    place(osc, 841, 202, 164, 34);
     place(learn, 737, 418, 268, 34);
     place(status, 734, 456, 276, 27);
     place(pad, 737, 527, 268, 135);
@@ -404,6 +536,16 @@ void ParallaxEditor::paint(juce::Graphics& g)
         g.strokePath(logo, juce::PathStrokeType(1.7f), transform);
     }
     u::label(g, "Parallax", 63, 24, 114, u::text, 25);
+    if (livePanel.getToggleState())
+    {
+        u::panel(g, 16, 73, 314, 184);
+        u::panel(g, 341, 73, 367, 184);
+        u::panel(g, 719, 73, 305, 184);
+        u::label(g, "STEREO E MANDATE", 34, 82, 269, u::mint, 15);
+        u::label(g, "SCENE LIVE", 359, 87, 190, u::copper, 15);
+        u::label(g, "INGRESSO MIDI", 737, 82, 265, u::lilac, 15);
+        u::label(g, "OSC    /    127.0.0.1", 737, 167, 265, u::lilac, 15);
+    }
     u::panel(g, 16, 270, 314, 432);
     u::panel(g, 341, 270, 367, 432);
     u::panel(g, 719, 270, 305, 432);
@@ -423,8 +565,17 @@ void ParallaxEditor::paint(juce::Graphics& g)
 
 void ParallaxEditor::paintSpace(juce::Graphics& g)
 {
-    u::label(g, encode ? "USCITA AMBIX  /  FOA" : "CUFFIE  /  HRTF", 737, 495, 265, u::lilac, 15);
-    if (encode || decode || mode == 4)
+    if (bedChannels)
+    {
+        u::label(g, bedChannels == 10 ? "BED ATMOS  /  7.1.2" : "SURROUND  /  5.1", 737, 495, 265, u::lilac, 15);
+        u::label(g, "Uscita su diffusori della DAW", 737, 531, 268);
+        u::label(g, "4D e 8D attivano le orbite.", 737, 565, 268, u::soft);
+        u::label(g, "Altri modi: posizione fissa.", 737, 591, 268, u::soft);
+        u::label(g, "Meter della coppia frontale.", 737, 635, 268, u::mint);
+    }
+    else
+        u::label(g, encode ? "USCITA AMBIX  /  FOA" : "CUFFIE  /  HRTF", 737, 495, 265, u::lilac, 15);
+    if (! bedChannels && (encode || decode || mode == 4))
     {
         u::label(g, encode ? "Uscita a quattro canali" : decode ? "Ingresso a quattro canali"
                                                              : "Scena interna di primo ordine", 737, 531, 268);
@@ -432,7 +583,7 @@ void ParallaxEditor::paintSpace(juce::Graphics& g)
         u::label(g, encode ? "I meter mostrano W +/- Y/2." : "Sei diffusori virtuali in cuffia.", 737, 604, 268, u::soft);
         u::label(g, encode || decode ? "Mix a zero mantiene solo W." : "Mix a zero ripristina il dry.", 737, 631, 268, u::soft);
     }
-    else
+    else if (! bedChannels)
     {
         u::label(g, mode == 3 ? "Orbita con variazione di altezza" : mode == 2 ? "Orbita orizzontale"
                                                                             : "Sorgente fissa", 737, 531, 268);

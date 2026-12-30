@@ -1,5 +1,7 @@
 # Parallax-Pseudo-Stereo
 
+Open **Live / I/O** for [Neural Stereo, transient protection, four scenes, MIDI, OSC and cloud folder sync](docs/live.md) (Italian guide). Your DAW can also request 5.1 output or a 7.1.2 bed for Dolby Atmos Renderer.
+
 [Italiano](README.md) · **English**
 
 **Parallax turns a mono microphone signal into pseudo-stereo in real time.** Listen on headphones or stream your voice live. You can adjust stereo width and movement during a call.

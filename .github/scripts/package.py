@@ -39,6 +39,7 @@ def main():
         "licenses/AGPL-3.0.txt": ROOT / "licenses/AGPL-3.0.txt",
         "licenses/JUCE.md": ROOT / "build/_deps/juce-src/LICENSE.md",
         "LEGGIMI.md": ROOT / "docs/inizia.md",
+        "live.md": ROOT / "docs/live.md",
     }
     vst2 = {path: STAGE / "VST2" / path for path in (
         "Parallax.dll", "LICENSE-Xaymar.txt", "Voicemeeter/README.md",

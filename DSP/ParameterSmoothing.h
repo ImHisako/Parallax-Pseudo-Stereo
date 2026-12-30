@@ -65,6 +65,16 @@ namespace parallax
             ramps[ambisonic].setTargetValue(mode == 4 ? 1.0f : 0.0f);
             ramps[azimuth].setTargetValue(read(azimuth));
             ramps[elevation].setTargetValue(read(elevation));
+            ramps[neuralStereo].setTargetValue(read(neuralStereo));
+            ramps[artifactGuard].setTargetValue(read(artifactGuard));
+            ramps[liveMode].setTargetValue(read(liveMode));
+            ramps[lfeSend].setTargetValue(read(lfeSend) * 0.01f);
+            const float tilt = read(referenceTilt);
+            if (tilt != lastTilt)
+            {
+                lastTilt = tilt;
+                ramps[referenceTilt].setTargetValue(std::pow(10.0f, tilt / 40.0f));
+            }
             const auto reference = read(referenceDb);
             if (reference != lastReferenceDb)
             {
@@ -109,6 +119,11 @@ namespace parallax
             c.ambisonic = step(ambisonic);
             c.azimuthDeg = step(azimuth);
             c.elevationDeg = step(elevation);
+            c.neuralStereo = step(neuralStereo);
+            c.artifactGuard = step(artifactGuard);
+            c.liveMode = step(liveMode);
+            c.tiltGain = step(referenceTilt);
+            c.lfeSend = step(lfeSend);
             c.oneShot = shot;
             c.trigger = restart;
             for (size_t i = 0; i < c.curve.size(); ++i)
@@ -127,7 +142,7 @@ namespace parallax
         enum { orbit = count + 3, vertical, ambisonic, numRamps };
         std::array<juce::SmoothedValue<float>, numRamps> ramps;
         Wave selectedWave = Wave::sine;
-        float lastGainDb = -1000, lastReferenceDb = -1000;
+        float lastGainDb = -1000, lastReferenceDb = -1000, lastTilt = -1000;
         bool shot = false, restart = false;
     };
 }

@@ -1,0 +1,263 @@
+#include "Source/PluginProcessor.h"
+#include "GUI/PluginEditor.h"
+#include <iostream>
+#include <stdexcept>
+
+namespace
+{
+    namespace p = parallax;
+    using Set = juce::AudioChannelSet;
+
+    void require(bool ok, const char* message)
+    {
+        if (! ok) throw std::runtime_error(message);
+    }
+
+    void stereo()
+    {
+        const auto steady = p::ParametricStereo::infer({ 0.6f, 0, 0, 0, 0, 0 });
+        const auto transient = p::ParametricStereo::infer({ 0.6f, 1, 1, 0, 0, 0 });
+        const auto wide = p::ParametricStereo::infer({ 0.6f, 0, 0, 1, 1, 0 });
+        for (size_t i = 0; i < 2; ++i)
+            require(steady[i] > 0.60f && transient[i] < steady[i] && wide[i] < steady[i], "Inferenza MLP");
+
+        const auto measure = [](p::Controls c, bool impulse)
+        {
+            p::PseudoStereo engine;
+            engine.prepare(48000);
+            double energy = 0;
+            for (int i = 0; i < 24000; ++i)
+            {
+                float x = impulse ? (i == 8192 ? 0.6f : 0.0f)
+                                  : 0.12f * std::sin(i * 0.07f) + 0.06f * std::sin(i * 0.7f);
+                const auto y = engine.process({x, x}, c, false);
+                require(std::isfinite(y.left) && std::isfinite(y.right)
+                        && std::abs(y.left + y.right - 2*x) < 2.e-6f, "Somma mono o latenza");
+                if (i > 8192) energy += (y.left - y.right) * (y.left - y.right);
+            }
+            if (c.liveMode == 1) require(engine.getAnalysis().spectrum().transforms == 0, "FFT in Live");
+            return energy;
+        };
+
+        p::Controls c;
+        const double normal = measure(c, false);
+        const double tail = measure(c, true);
+        c.artifactGuard = 1;
+        const double protectedTail = measure(c, true);
+        require(tail > 0 && protectedTail < tail * 0.6, "Coda residua del transiente");
+        c.artifactGuard = 0;
+        c.neuralStereo = 1;
+        const double neural = measure(c, false);
+        require(neural > 0.001 && neural < normal * 0.98, "Modello scollegato dal Side");
+        c.neuralStereo = 0;
+        c.autoMode = 1;
+        require(measure(c, false) < normal, "Analisi adattiva inattiva");
+        c.liveMode = c.artifactGuard = c.neuralStereo = 1;
+        require(measure(c, false) > 0.001, "Live senza decorrelazione");
+        std::cout << "NEURAL_OK side_ratio=" << neural / normal << " tail_ratio=" << protectedTail / tail << '\n';
+    }
+
+    void matching()
+    {
+        ParallaxProcessor instance;
+        instance.setRateAndBufferSizeDetails(48000, 128);
+        instance.prepareToPlay(48000, 128);
+        juce::MidiBuffer midi;
+        juce::AudioBuffer<float> audio(2, 128);
+        for (int k = 0; k < 320; ++k)
+        {
+            for (int i = 0; i < 128; ++i)
+            {
+                const double t = (k*128+i) * juce::MathConstants<double>::twoPi / 48000;
+                const float a = float(0.1 * std::sin(375*t)), b = float(0.1 * std::sin(6000*t));
+                const float side = 0.1f * a + 0.3f * b;
+                audio.setSample(0, i, a + b + side);
+                audio.setSample(1, i, a + b - side);
+            }
+            instance.processBlock(audio, midi);
+        }
+        ParallaxEditor editor(instance);
+        auto* learn = dynamic_cast<juce::TextButton*>(editor.findChildWithID("learn"));
+        require(learn != nullptr, "Acquisizione assente");
+        learn->onClick();
+        const auto patch = instance.bank.capture();
+        require(patch[p::referenceMatch] && std::abs(patch[p::referenceTilt] - 9.54f) < 0.4f
+                && std::abs(patch[p::referenceDb] + 13.01f) < 0.4f, "Riferimento per banda");
+        const auto balance = [](float tilt)
+        {
+            p::PseudoStereo engine;
+            engine.prepare(48000);
+            p::Controls c;
+            c.referenceMatch = 1;
+            c.tiltGain = tilt;
+            double lo = 0, hi = 0, loQ = 0, hiQ = 0;
+            for (int i = 0; i < 96000; ++i)
+            {
+                const double a = i * juce::MathConstants<double>::twoPi / 128;
+                const double b = a * 16;
+                const float x = float(0.1 * (std::sin(a) + std::sin(b)));
+                const auto y = engine.process({x, x}, c, false);
+                if (i < 48000) continue;
+                const float side = y.left - y.right;
+                lo += side*std::sin(a);
+                loQ += side*std::cos(a);
+                hi += side*std::sin(b);
+                hiQ += side*std::cos(b);
+            }
+            return std::hypot(hi, hiQ) / std::hypot(lo, loQ);
+        };
+        require(balance(1.7f) > 2 * balance(1), "Reference Tilt non applicato");
+    }
+
+    void speakers(const Set& output, int rate, bool mono)
+    {
+        ParallaxProcessor instance;
+        auto layout = instance.getBusesLayout();
+        layout.inputBuses.set(0, mono ? Set::mono() : Set::stereo());
+        layout.outputBuses.set(0, output);
+        require(instance.setBusesLayout(layout), "Negoziazione del bed");
+        auto patch = instance.bank.capture();
+        patch[p::azimuth] = 150;
+        patch[p::elevation] = 55;
+        patch[p::lfeSend] = 100;
+        instance.bank.apply(patch, false);
+        instance.setRateAndBufferSizeDetails(rate, 128);
+        instance.prepareToPlay(rate, 128);
+        ParallaxEditor editor(instance);
+        require(editor.findChildWithID("lfeSend")->getWantsKeyboardFocus(), "LFE non accessibile");
+        require(instance.getLatencySamples() == 0, "Latenza bed");
+        juce::MidiBuffer midi;
+        double power[10] {};
+        for (int n : { 1, 17, 127, 512, 2048 })
+        {
+            juce::AudioBuffer<float> audio(output.size(), n);
+            audio.clear();
+            for (int i = 0; i < n; ++i)
+            {
+                audio.setSample(0, i, 0.2f);
+                audio.setSample(1, i, mono ? -1.0f : 0.2f);
+            }
+            instance.processBlock(audio, midi);
+            for (int channel = 0; channel < output.size(); ++channel)
+                for (int i = 0; i < n; ++i)
+                {
+                    const float x = audio.getSample(channel, i);
+                    require(std::isfinite(x) && std::abs(x) <= 1, "Campione del bed non valido");
+                    power[channel] += x*x;
+                }
+            const auto back = output.size() == 6 ? Set::leftSurround : Set::leftSurroundRear;
+            require(power[output.getChannelIndexForType(back)] > 0, "Diffusore posteriore sinistro");
+            if (output.size() == 10)
+                require(power[output.getChannelIndexForType(Set::topSideLeft)]
+                        > power[output.getChannelIndexForType(Set::topSideRight)], "Canali di altezza");
+        }
+        require(power[output.getChannelIndexForType(Set::LFE)] > 0.001, "Mandata LFE");
+        juce::AudioBuffer<float> dry(output.size(), 2048);
+        dry.clear();
+        dry.setSample(0, 2047, 0.25f);
+        instance.processBlockBypassed(dry, midi);
+        for (int ch = 0; ch < output.size(); ++ch)
+            require(dry.getSample(ch, 2047) == (ch == 0 || (mono && ch == 1) ? 0.25f : 0), "Bypass multicanale");
+        instance.reset();
+        dry.clear();
+        instance.processBlock(dry, midi);
+        require(dry.getMagnitude(0, 2048) == 0, "Coda dopo reset");
+    }
+
+    template<class Predicate>
+    void waitUntil(Predicate ready)
+    {
+        for (int i = 0; i < 500; ++i)
+        {
+            if (ready()) return;
+            juce::Thread::sleep(10);
+        }
+        throw std::runtime_error("Timeout sincronizzazione");
+    }
+
+    void syncScenes()
+    {
+        ParallaxProcessor a, b;
+        const auto folder = juce::File::getSpecialLocation(juce::File::tempDirectory)
+                            .getChildFile("Parallax-" + juce::Uuid().toString());
+        require(folder.createDirectory().wasOk(), "Cartella test");
+        const auto file = folder.getChildFile("Parallax-Live-1.xml");
+        a.setCurrentProgram(3);
+        require(a.performance.connectFolder(folder) && b.performance.connectFolder(folder), "Cartella Live");
+        waitUntil([&] { return a.performance.store(0); });
+        waitUntil([&] { return b.performance.hasScene(0); });
+        require(b.bank.current() == 0 && b.performance.recall(0) && b.bank.current() == 3, "Richiamo remoto");
+        require(file.replaceWithText("<invalid/>"), "Test XML");
+        waitUntil([&] { return b.performance.status().contains("XML"); });
+        require(b.performance.recall(0) && b.bank.current() == 3, "Perdita del preset valido");
+        require(file.replaceWithText(p::Bank::encode(b.bank.factory(6))), "Nuova versione remota");
+        waitUntil([&] { return b.performance.status() == folder.getFileName(); });
+        require(b.bank.current() == 3 && b.performance.recall(0) && b.bank.current() == 6, "Aggiornamento remoto");
+        require(b.performance.store(1), "Salvataggio prima della disconnessione");
+        a.performance.connectFolder({});
+        b.performance.connectFolder({});
+        const auto second = folder.getChildFile("Parallax-Live-2.xml");
+        p::Patch saved;
+        require(p::Bank::decode(second.loadFileAsString(), saved) && saved == b.bank.factory(6),
+                "Scrittura persa in disconnessione");
+        require(second.deleteFile(), "Pulizia seconda scena");
+        require(file.deleteFile() && folder.deleteFile(), "Pulizia test");
+    }
+
+    void remote()
+    {
+        ParallaxProcessor plugin;
+        auto& control = plugin.performance;
+        require(control.port() == 0 && ! control.syncing() && control.midiId().isEmpty(), "Connessione automatica");
+        require(control.store(0), "Salvataggio scena");
+        control.enqueueMidi(juce::MidiMessage::controllerEvent(1, 16, 127));
+        control.enqueueMidi(juce::MidiMessage::controllerEvent(1, 11, 0));
+        control.dispatchMidi();
+        const auto patch = plugin.bank.capture();
+        require(patch[p::width] == 200 && patch[p::mix] == 0, "MIDI CC");
+        control.enqueueMidi(juce::MidiMessage::programChange(1, 0));
+        control.dispatchMidi();
+        require(plugin.bank.current() == 0, "Program Change MIDI");
+        require(! control.dispatchOsc(juce::OSCMessage("/parallax/mix", 7.0f))
+                && ! control.dispatchOsc(juce::OSCMessage("/parallax/notAKey", 0.2f))
+                && ! control.dispatchOsc(juce::OSCMessage("/parallax/mix", juce::String("x")))
+                && ! control.dispatchOsc(juce::OSCMessage("/parallax/scene", int32_t(5))), "OSC non valido");
+        juce::DatagramSocket probe(false);
+        require(probe.bindToPort(0, "127.0.0.1"), "Porta locale");
+        const int port = probe.getBoundPort();
+        probe.shutdown();
+        require(control.listen(port), "Ricevitore OSC");
+        juce::OSCSender sender;
+        require(sender.connect("127.0.0.1", port) && sender.send("/parallax/mix", 0.25f), "Invio OSC");
+        auto* manager = juce::MessageManager::getInstance();
+        juce::Timer::callAfterDelay(500, [manager] { manager->stopDispatchLoop(); });
+        manager->runDispatchLoop();
+        require(plugin.bank.capture()[p::mix] == 25, "OSC locale a editor chiuso");
+        require(control.listen(0) && control.port() == 0, "Arresto OSC");
+    }
+}
+
+int main()
+{
+    try
+    {
+        juce::ScopedJuceInitialiser_GUI gui;
+        stereo();
+        matching();
+        for (int rate : { 44100, 48000, 96000 })
+            for (bool mono : { false, true })
+            {
+                speakers(Set::create5point1(), rate, mono);
+                speakers(Set::create7point1point2(), rate, mono);
+            }
+        syncScenes();
+        remote();
+        std::cout << "NEXT_GEN_OK beds=2 neural=ok live=ok midi=ok osc=ok scenes=ok\n";
+    }
+    catch (const std::exception& e)
+    {
+        std::cerr << e.what() << '\n';
+        return 1;
+    }
+    return 0;
+}

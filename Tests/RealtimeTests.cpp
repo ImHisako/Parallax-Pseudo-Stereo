@@ -209,6 +209,10 @@ namespace
                             "Operazione inattesa durante il reset");
                 }
                 if (k % 15 == 0) instance.setCurrentProgram(k / 15);
+                if (k % 15 == 1)
+                    for (auto id : { "artifactGuard", "neuralStereo", "autoMode", "liveMode",
+                                     "referenceMatch", "referenceTilt" })
+                        instance.parameters.getParameter(id)->setValueNotifyingHost(1.0f);
                 if (k % 15 == 4)
                     instance.parameters.getParameter("fullAutoPan")->setValueNotifyingHost(1.0f);
                 if (k % 15 == 6)
@@ -231,6 +235,27 @@ namespace
             instance.meters().stop();
         }
         instance.setPlayHead(nullptr);
+    }
+
+    void speakerBuses()
+    {
+        ParallaxProcessor plugin;
+        for (auto set : { juce::AudioChannelSet::create5point1(), juce::AudioChannelSet::create7point1point2() })
+        {
+            auto layout = plugin.getBusesLayout();
+            layout.outputBuses.set(0, set);
+            require(plugin.setBusesLayout(layout), "Layout immersivo");
+            plugin.prepareToPlay(48000, 128);
+            for (int n : { 1, 128, 511, 1024, 17 })
+            {
+                juce::AudioBuffer<float> block(set.size(), n);
+                block.clear();
+                block.setSample(0, 0, 0.25f);
+                render(plugin, block, false);
+                render(plugin, block, true);
+            }
+            plugin.releaseResources();
+        }
     }
 
     void ambisonicBuses()
@@ -269,6 +294,7 @@ int main()
         juce::ScopedJuceInitialiser_GUI gui;
         validateHooks();
         ambisonicBuses();
+        speakerBuses();
         checkBridge();
         for (int rate : { 44100, 48000, 96000 })
             for (int channels : { 1, 2 })
