@@ -29,7 +29,7 @@ namespace
     public:
         void prepare(int mode)
         {
-            spatial = mode == 3 || mode == 4;
+            spatial = mode == 3 || mode == 4 || mode == 7;
            #if defined(PARALLAX_CORE_ONLY)
             processor.prepare(rate);
             c.width = 1.45f;
@@ -41,15 +41,28 @@ namespace
             c.transientPreserve = 0.42f;
             c.lowMotion = 0.18f;
             c.humanize = 0.32f;
-            c.spatial = spatial ? 1 : 0;
+            c.spatial = mode == 3 || mode == 4 ? 1 : 0;
             c.orbit = c.vertical = mode == 3 ? 1 : 0;
             c.ambisonic = mode == 4 ? 1 : 0;
-            c.neuralStereo = c.artifactGuard = c.autoMode = mode >= 5 ? 1 : 0;
+            c.neuralStereo = c.artifactGuard = c.autoMode = mode == 5 || mode == 6 ? 1 : 0;
+            if (mode == 7)
+            {
+                auto& s = c.scene;
+                s.enabled = s.objects = s.reactive = s.guard = 1;
+                s.path = 3;
+                s.copies = {{ {65,-12,1.3f,0.34f,19,-3}, {-62,23,1.5f,0.30f,32,4}, {142,10,2.4f,0.23f,175,0,0.13f} }};
+            }
             c.liveMode = mode == 6 ? 1 : 0;
            #else
             processor.setCurrentProgram(4);
-            processor.parameters.getParameter("spatialMode")->setValueNotifyingHost(spatial ? mode * 0.25f : 0);
-            if (mode >= 5)
+            processor.parameters.getParameter("spatialMode")->setValueNotifyingHost(spatial && mode != 7 ? mode * 0.25f : 0);
+            if (mode == 7)
+            {
+                for (auto id : { "sceneOn", "voiceMotion", "objectEngine", "smartGuard" })
+                    processor.parameters.getParameter(id)->setValueNotifyingHost(1);
+                processor.parameters.getParameter("scenePath")->setValueNotifyingHost(0.6f);
+            }
+            if (mode == 5 || mode == 6)
             {
                 for (auto id : { "neuralStereo", "artifactGuard", "autoMode" })
                     processor.parameters.getParameter(id)->setValueNotifyingHost(1);
@@ -75,12 +88,7 @@ namespace
         void process(bool bypass)
         {
            #if defined(PARALLAX_CORE_ONLY)
-            for (int i = 0; i < frames; ++i)
-            {
-                const auto out = processor.process({ left[i], right[i] }, c, bypass);
-                left[i] = out.left;
-                right[i] = out.right;
-            }
+            processor.processBlock(left.data(), right.data(), right.data(), frames, c, bypass);
            #else
             if (bypass) processor.processBlockBypassed(audio, midi);
             else processor.processBlock(audio, midi);
@@ -186,6 +194,7 @@ namespace
                   << " blocks=" << cycles << " calls=" << calls.size()
                   << " median_us=" << calls[calls.size() / 2] << " p99_us=" << p99
                   << " p99_pct=" << 100.0 * p99 / deadline
+                  << " p999_us=" << calls[(calls.size() * 999 - 1) / 1000]
                   << " group_p99_us=" << group99 << " group_max_us=" << groups.back()
                   << " over_budget=" << overruns << " target_2pct=" << (p99 <= deadline * 0.02 ? "yes" : "no")
                   << '\n';
@@ -205,9 +214,9 @@ int main(int argc, char** argv)
        #endif
         const std::string_view option = argc > 1 ? argv[1] : "";
         const int mode = option == "--8d" ? 3 : option == "--ambisonics" ? 4
-                       : option == "--neural" ? 5 : option == "--live" ? 6 : 0;
+                       : option == "--neural" ? 5 : option == "--live" ? 6 : option == "--scene" ? 7 : 0;
         if (argc > 2 || (argc > 1 && mode == 0))
-            throw std::runtime_error("ParallaxProfile [--8d|--ambisonics|--neural|--live]");
+            throw std::runtime_error("ParallaxProfile [--8d|--ambisonics|--neural|--live|--scene]");
         std::cout << " / 48000 Hz / 128 samples / Synth Pad " << option << " / editor closed / offline\n";
         profile(1, false, mode);
         profile(20, false, mode);

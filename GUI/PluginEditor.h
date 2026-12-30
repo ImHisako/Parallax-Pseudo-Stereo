@@ -6,6 +6,7 @@
 #include "PresetBox.h"
 
 class ParallaxProcessor;
+class ParallaxScenePanel;
 
 class ParallaxEditor final : public juce::AudioProcessorEditor, private juce::Timer,
                              private parallax::ui::LanguagePreference::Listener
@@ -51,6 +52,8 @@ private:
     juce::Label status, syncStatus;
     juce::String statusIt { "Riferimento in dB Side/Mid" }, statusEn { "Side/Mid reference in dB" };
     juce::TextButton livePanel, midiInput, osc, sync;
+    juce::TextButton sceneButton;
+    std::unique_ptr<ParallaxScenePanel> scenePanel;
     std::array<juce::TextButton, 3> positions;
     juce::TextEditor oscPort;
     std::array<juce::TextButton, 4> sceneButtons, storeButtons;

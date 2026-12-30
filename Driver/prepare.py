@@ -138,7 +138,7 @@ edit(filters / "micarraytopo.cpp", [
 inf = (main / "SimpleAudioSample.inx").read_text(encoding="utf-16")
 inf = inf[:inf.index("[SignatureAttributes]")] + inf[inf.index("[Manufacturer]"):]
 inf = inf.replace("$ARCH$", "amd64").replace("...22000", "...19041").replace("$KMDFVERSION$", "1.31")
-inf = inf.replace("02/22/2016, 1.0.0.1", "01/01/2026, 0.8.1.0")
+inf = inf.replace("02/22/2016, 1.0.0.1", "01/01/2026, 0.8.2.0")
 inf = re.sub("simpleaudiosample", "ParallaxMic", inf, flags=re.IGNORECASE)
 inf = inf.replace('TODO-Set-Provider', 'Parallax Audio').replace('TODO-Set-Manufacturer', 'Parallax Audio')
 inf = inf.replace("TODO-Set-Copyright", "Microsoft Corporation and Parallax contributors")

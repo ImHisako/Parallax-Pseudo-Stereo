@@ -4,12 +4,7 @@
 #include <array>
 #include <cmath>
 
-#if !defined(PARALLAX_FORCE_SCALAR) && (defined(__SSE2__) || defined(_M_X64))
- #include <emmintrin.h>
- #define PARALLAX_HAS_SSE2 1
-#else
- #define PARALLAX_HAS_SSE2 0
-#endif
+#include "Simd.h"
 
 namespace parallax
 {
@@ -102,5 +97,3 @@ namespace parallax
         std::array<int, n> permutation {};
     };
 }
-
-#undef PARALLAX_HAS_SSE2

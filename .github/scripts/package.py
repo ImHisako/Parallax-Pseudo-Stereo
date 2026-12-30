@@ -40,6 +40,9 @@ def main():
         "licenses/JUCE.md": ROOT / "build/_deps/juce-src/LICENSE.md",
         "LEGGIMI.md": ROOT / "docs/inizia.md",
         "live.md": ROOT / "docs/live.md",
+        "scena-3d.md": ROOT / "docs/scena-3d.md",
+        "parametri.md": ROOT / "docs/parametri.md",
+        "prodotto.md": ROOT / "docs/prodotto.md",
     }
     vst2 = {path: STAGE / "VST2" / path for path in (
         "Parallax.dll", "LICENSE-Xaymar.txt", "Voicemeeter/README.md",

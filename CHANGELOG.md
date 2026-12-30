@@ -1,3 +1,22 @@
+# Parallax 1.3.0
+
+## Scena 3D per cuffie
+
+- Posiziona la voce e tre copie nella mappa interattiva. Trascina un punto per cambiare direzione e distanza. Tieni premuto Maiusc per regolare l'altezza.
+- Scegli fra sei traiettorie e controlla il movimento con volume, tono, brillantezza e ritmo del parlato. Movimento vocale e Voice Object Engine hanno interruttori indipendenti.
+- Regola il ritardo, l'intonazione, il livello e l'orbita di ogni copia. La protezione adattiva limita il segnale laterale in tre bande.
+- I nuovi controlli partono spenti. Le sessioni e i preset precedenti mantengono le impostazioni. Il percorso diretto resta a zero campioni di latenza.
+- Il motore elabora insieme le catene all-pass e le bande di protezione su x64. Riutilizza i coefficienti delle copie ferme e seleziona il percorso della scena a inizio blocco quando i parametri sono stabili.
+
+## Download Windows x64
+
+- **Parallax-1.3.0-Voicemeeter-x64.zip** contiene la DLL VST2 per Equalizer APO, i profili B1/B2 e le guide.
+- **Parallax-1.3.0-Windows-x64.zip** include anche VST3, Standalone e Parallax Mic.
+
+I binari sono privi di firma digitale. Il driver sperimentale per laboratorio è distribuito separatamente. Per usare la DLL con Voicemeeter il driver Parallax è facoltativo.
+
+[Guida alla Scena 3D](https://github.com/ImHisako/Parallax-Pseudo-Stereo/blob/v1.3.0/docs/scena-3d.md) · [Guida rapida](https://github.com/ImHisako/Parallax-Pseudo-Stereo/blob/v1.3.0/docs/inizia.md)
+
 # Parallax 1.2.0
 
 ## Novità

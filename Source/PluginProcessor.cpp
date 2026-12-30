@@ -153,7 +153,9 @@ void ParallaxProcessor::render(juce::AudioBuffer<float>& buffer, bool bypassed)
         right[i] = output.right;
         return output;
     };
-    if (! moving && ! collect)
+    if (! moving && ! collect && inputs != 4)
+        stereo.processBlock(left, right, inputRight, frames, fixed, bypassed);
+    else if (! moving && ! collect)
     {
         for (int i = 0; i < frames; ++i)
             processSample(i, fixed);
@@ -169,6 +171,14 @@ void ParallaxProcessor::render(juce::AudioBuffer<float>& buffer, bool bypassed)
     if (collect)
     {
         feed->orbitTurns.store(stereo.spatialTurns(), std::memory_order_relaxed);
+        for (size_t i = 0; i < 4; ++i)
+        {
+            const auto& d = stereo.sceneDirection(i);
+            feed->sceneDistance[i].store(stereo.sceneDistance(i), std::memory_order_relaxed);
+            feed->scenePosition[3 * i].store(d.x, std::memory_order_relaxed);
+            feed->scenePosition[3 * i + 1].store(d.y, std::memory_order_relaxed);
+            feed->scenePosition[3 * i + 2].store(d.z, std::memory_order_relaxed);
+        }
         feed->publish();
     }
     const auto& lo = stereo.getAnalysis().band(0);

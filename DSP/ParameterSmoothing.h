@@ -60,6 +60,9 @@ namespace parallax
             ramps[panReverse].setTargetValue(read(panReverse));
             ramps[fixedPan].setTargetValue(read(fixedPan));
             ramps[voicePan].setTargetValue(read(voicePan) * 0.01f);
+            for (int i = sceneOn; i < count; ++i)
+                if (i != scenePath) ramps[i].setTargetValue(read(Key(i)));
+            path = int(read(scenePath));
             const auto mode = int(read(spatialMode));
             ramps[spatialMode].setTargetValue(mode != 0 ? 1.0f : 0.0f);
             ramps[orbit].setTargetValue(mode == 2 || mode == 3 ? 1.0f : 0.0f);
@@ -117,6 +120,27 @@ namespace parallax
             c.panReverse = step(panReverse);
             c.fixedPan = step(fixedPan);
             c.voicePan = step(voicePan);
+            auto& s = c.scene;
+            s.enabled = step(sceneOn);
+            s.objects = step(objectEngine);
+            s.reactive = step(voiceMotion);
+            s.guard = step(smartGuard);
+            s.path = path;
+            s.speed = step(sceneRate);
+            s.size = step(sceneSize) * 0.01f;
+            s.focus = step(sceneFocus) * 0.01f;
+            s.doppler = step(doppler) * 0.01f;
+            s.levelDrive = step(levelDrive) * 0.01f;
+            s.pitchDrive = step(pitchDrive) * 0.01f;
+            s.toneDrive = step(toneDrive) * 0.01f;
+            s.pulseDrive = step(pulseDrive) * 0.01f;
+            s.main = { step(mainAz), step(mainEl), step(mainDist) };
+            for (int i = 0; i < 3; ++i)
+            {
+                const int k = objAAz + 7 * i;
+                s.copies[size_t(i)] = { step(k), step(k+1), step(k+2), step(k+3) * 0.01f,
+                                        step(k+4), step(k+5), step(k+6) };
+            }
             c.spatial = step(spatialMode);
             c.orbit = step(orbit);
             c.vertical = step(vertical);
@@ -146,6 +170,7 @@ namespace parallax
         enum { orbit = count + 3, vertical, ambisonic, numRamps };
         std::array<juce::SmoothedValue<float>, numRamps> ramps;
         Wave selectedWave = Wave::sine;
+        int path = 0;
         float lastGainDb = -1000, lastReferenceDb = -1000, lastTilt = -1000;
         bool shot = false, restart = false;
     };

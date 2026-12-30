@@ -25,15 +25,19 @@ namespace parallax
                 previousHz = hz;
                 g = std::tan(3.141592653589793 * std::min(double(hz) / sampleRate, 0.45));
                 for (size_t i = 0; i < sections.size(); ++i)
-                    sections[i].a = 1.0 / (1.0 + g * (g + damping[i]));
+                {
+                    sections[i].damped = g + damping[i];
+                    sections[i].a = 1.0 / (1.0 + g * sections[i].damped);
+                }
             }
             double x = input;
             for (size_t i = 0; i < sections.size(); ++i)
             {
                 auto& s = sections[i];
-                const double high = (x - (damping[i] + g) * s.band - s.low) * s.a;
-                const double band = s.band + g * high;
-                s.band = band + g * high;
+                const double high = (x - s.damped * s.band - s.low) * s.a;
+                const double step = g * high;
+                const double band = s.band + step;
+                s.band = band + step;
                 s.low += 2.0 * g * band;
                 x = high;
             }
@@ -46,7 +50,7 @@ namespace parallax
         }
 
     private:
-        struct Section { double band = 0, low = 0, a = 0; };
+        struct Section { double band = 0, low = 0, a = 0, damped = 0; };
         static constexpr std::array<double, 3> damping { 1.9318516526, 1.4142135624, 0.5176380902 };
         std::array<Section, 3> sections {};
         double sampleRate = 48000, g = 0;

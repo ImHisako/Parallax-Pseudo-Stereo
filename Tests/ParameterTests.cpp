@@ -50,7 +50,10 @@ namespace
             require(param && param->getParameterIndex() == i && param->isAutomatable(), d.id);
             require(near(plugin.parameters.getRawParameterValue(d.id)->load(), d.initial), d.id);
             if (i < p::curve0 || i > p::curve7)
-                require(editor->findChildWithID(d.id) != nullptr, d.id);
+            {
+                auto* parent = i < p::sceneOn ? editor.get() : editor->findChildWithID("scenePanel");
+                require(parent && parent->findChildWithID(d.id) != nullptr, d.id);
+            }
         }
         auto* box = dynamic_cast<juce::ComboBox*>(editor->findChildWithID("rateSync"));
         auto* toggle = dynamic_cast<juce::Button*>(editor->findChildWithID("monoSafe"));
@@ -69,7 +72,11 @@ namespace
         ParallaxProcessor source, restored;
         const float values[] = { 180, 90, 0.63f, 42, 2, 222, 38, 0, 15, -12, 4,
                                  4, 225, 42, 1, 1, 15, 65, 1, -92, 40, 20, -32, 0, 30, -85, 95,
-                                 1, 1, -19.5f, 1, 80, 1, 3, -120, 27, 1, 1, 1, 4.5f, 65, 1, -37 };
+                                 1, 1, -19.5f, 1, 80, 1, 3, -120, 27, 1, 1, 1, 4.5f, 65, 1, -37,
+                                 1, 1, 1, 1, 4, 0.65f, 66, 33, 62, 20,
+                                 -30, 42, -55, 130, -25, 2.1f, 130, -30, 3.55f, 55,
+                                 123, 5.5f, 0.45f, -120, 25, 4.2f, 28, 63, -7, -1.2f,
+                                 80, 40, 0.63f, 78, 400, 0, 1.3f };
         static_assert(std::size(values) == p::count);
         for (int i = 0; i < p::count; ++i)
             change(source, static_cast<p::Key>(i), values[i]);
@@ -184,8 +191,18 @@ namespace
             require(near(restored.parameters.getRawParameterValue(d.id)->load(),
                          i < p::fixedPan ? values[i] : d.initial), "Migrazione v6 non riuscita");
         }
-        change(restored, p::width, 33);
         xml->setAttribute("version", 7);
+        legacy = juce::ValueTree::fromXml(*xml);
+        for (int i = p::sceneOn; i < p::count; ++i)
+            legacy.removeChild(legacy.getChildWithProperty("id", p::definitions[i].id), nullptr);
+        juce::AudioProcessor::copyXmlToBinary(*legacy.createXml(), state);
+        change(restored, p::objectEngine, 1);
+        restored.setStateInformation(state.getData(), int(state.getSize()));
+        for (int i = 0; i < p::count; ++i)
+            require(near(restored.bank.capture()[i], i < p::sceneOn ? values[i] : p::definitions[i].initial),
+                    "Migrazione v7 non riuscita");
+        change(restored, p::width, 33);
+        xml->setAttribute("version", 8);
         xml->getFirstChildElement()->setAttribute("value", "nan");
         invalid(*xml);
         xml->getFirstChildElement()->setAttribute("value", 999);

@@ -421,6 +421,13 @@ Su Windows Release la prova di 128 aperture e selezioni, partendo da Personalizz
 - [x] Implementare il cloud preset sync tramite cartella replicata dal client cloud. Verificati due processori sulla stessa cartella locale e il recupero da XML non valido.
 - [x] Implementare l'analisi adattiva della sorgente. Verificata la regolazione di Auto per banda.
 - [x] Implementare la riduzione automatica degli artefatti. Con Artifact Guard l'energia della coda laterale sul test di impulso è il 6,35% del valore senza protezione.
+- [x] Aggiungere la [Scena 3D interattiva](docs/scena-3d.md) per cuffie. Verificati trascinamento, annullamento, sei traiettorie e interfaccia italiana e inglese.
+- [x] Implementare Voice Object Engine con interruttore indipendente. Verificati i ritardi delle tre copie, il richiamo del preset e la somma mono.
+- [x] Rendere il movimento controllato dalla voce attivabile e disattivabile anche con Voce 3D e copie spente. Verificate risposta a tono e brillantezza, uscita laterale e cessazione della modulazione.
+- [x] Integrare la protezione adattiva in tre bande. Verificati attenuazione del Side e limiti di picco sui campioni.
+- [x] Ottimizzare il decorrelatore SSE2 con alternativa scalare e misurare la scena completa con 20 istanze. Confrontati 384.000 campioni stereo con la 1.2.0 a scena spenta.
+- [ ] Portare la scena completa entro il 2% al p99 per istanza e verificare l'assenza di blocchi fuori tempo con 20 istanze del plugin Windows x64.
+- [ ] Provare in DAW e in cuffia con microfono dal vivo la posizione, le copie e le transizioni del movimento vocale, anche a editor chiuso.
 - [ ] Verificare su DAW e diffusori fisici il bed nel Dolby Atmos Renderer. Oggetti, metadati e master Atmos richiedono strumenti esterni.
 - [ ] Provare con un controller MIDI fisico e una cartella cloud replicata fra due computer.
 - [ ] Ascoltare a livelli confrontabili il modello e le protezioni su registrazioni reali di voce, chitarra, pad e batteria.

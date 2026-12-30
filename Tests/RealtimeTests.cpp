@@ -213,6 +213,9 @@ namespace
                     for (auto id : { "artifactGuard", "neuralStereo", "autoMode", "liveMode",
                                      "referenceMatch", "referenceTilt" })
                         instance.parameters.getParameter(id)->setValueNotifyingHost(1.0f);
+                if (k % 15 == 2)
+                    for (auto id : { "sceneOn", "voiceMotion", "objectEngine", "smartGuard", "doppler", "objAPitch" })
+                        instance.parameters.getParameter(id)->setValueNotifyingHost(1.0f);
                 if (k % 15 == 4)
                     instance.parameters.getParameter("fullAutoPan")->setValueNotifyingHost(1.0f);
                 if (k % 15 == 6)

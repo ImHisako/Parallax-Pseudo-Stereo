@@ -185,8 +185,10 @@ namespace parallax
 
     struct FractionalTap
     {
-        FractionalTap(float delay = 0) noexcept : whole(size_t(delay)), fraction(delay - float(whole)) {}
-        size_t whole;
+        // Ritardi positivi e limitati dalle linee in prepare(). La conversione
+        // signed a 32 bit evita il percorso generico float -> uint64 su x64.
+        FractionalTap(float delay = 0) noexcept : whole(int(delay)), fraction(delay - float(whole)) {}
+        int whole;
         float fraction;
     };
 
@@ -216,9 +218,10 @@ namespace parallax
 
         float read(FractionalTap tap, size_t channel = 0) const noexcept
         {
-            const auto i = cursor - tap.whole;
-            const float a = tap.whole < valid ? data[i & mask][channel] : 0;
-            const float b = tap.whole + 1 < valid ? data[(i - 1) & mask][channel] : 0;
+            const auto n = size_t(tap.whole);
+            const auto i = cursor - n;
+            const float a = n < valid ? data[i & mask][channel] : 0;
+            const float b = n + 1 < valid ? data[(i - 1) & mask][channel] : 0;
             return a + tap.fraction * (b - a);
         }
 

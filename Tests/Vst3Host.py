@@ -77,7 +77,17 @@ def verify(bundle):
         assert np.max(np.abs(scene[0] - scene[1])) > 0.001
         ratio = np.mean(scene.mean(axis=0)**2) / np.mean(x**2)
         assert abs(10 * np.log10(ratio)) <= 0.5
-    print("VST3_HOST_OK host=Pedalboard rates=3 state=ok latency=0 full_pan=ok spatial=ok")
+    param(restored, "spatial_mode").raw_value = 0.0
+    for key in ("voice_motion", "voice_object_engine", "smart_guard"):
+        param(restored, key).raw_value = 1.0
+    param(restored, "trajectory").raw_value = 0.6
+    stage = restored.process(dual.copy(), sample_rate=48000, buffer_size=128, reset=True)
+    assert restored.reported_latency_samples == 0 and np.isfinite(stage).all()
+    assert np.max(np.abs(stage[0] - stage[1])) > 0.001
+    assert abs(10 * np.log10(np.mean(stage.mean(axis=0)**2) / np.mean(x**2))) < 0.5
+    param(restored, "voice_motion").raw_value = 0.0
+    assert param(restored, "voice_object_engine").raw_value == 1.0
+    print("VST3_HOST_OK host=Pedalboard rates=3 state=ok latency=0 full_pan=ok spatial=ok scene=ok")
 
 
 if __name__ == "__main__":

@@ -57,6 +57,206 @@ namespace
         std::cout << "NEURAL_OK side_ratio=" << neural / normal << " tail_ratio=" << protectedTail / tail << '\n';
     }
 
+    // Confronto in-place tra il percorso per blocchi e quello per campione.
+    // Si entra ed esce dal ramo specializzato anche a metà di una traiettoria.
+    void sceneBlocks()
+    {
+        p::PseudoStereo reference, engine;
+        p::Controls c;
+        auto& s = c.scene;
+        s.reactive = s.objects = s.guard = 1;
+        s.copies = {{ {65,-12,1.3f,0.34f,19,-3}, {-62,23,1.5f,0.30f,32,4}, {142,10,2.4f,0.23f,175,0,0.13f} }};
+        std::array<float, 511> l {}, r {};
+        std::array<p::Stereo, 511> expected {};
+        for (const int fs : {44100, 48000, 96000, 192000})
+        {
+            reference.prepare(fs);
+            engine.prepare(fs);
+            for (int n = 0; n < 320; ++n)
+            {
+                constexpr int sizes[] {1, 31, 32, 127, 128, 511};
+                const int frames = sizes[n % 6];
+                const bool mono = n % 3 == 0, bypass = n >= 267 && n < 290;
+                s.path = (n / 32) % 6;
+                s.enabled = n >= 200;
+                s.reactive = n >= 235 && n < 250 ? 0 : 1;
+                s.guard = n >= 255 && n < 260 ? 0.4f : 1;
+                if (n == 135) s.copies[0].az = -24;
+                if (n == 160) s.copies[1].distance = 4;
+                if (n == 180) s.copies[2].semitones = 7;
+                if (n == 208) s.doppler = 0.8f;
+                c.fixedPan = n >= 213 && n < 218 ? 1 : 0;
+                c.monoCheck = n >= 220 && n < 225 ? 1 : 0;
+                for (int i = 0; i < frames; ++i)
+                {
+                    l[i] = 0.1f * std::sin(i * 0.22f + n);
+                    r[i] = 0.1f * std::cos(i * 0.4f - n);
+                    expected[i] = reference.process({l[i], mono ? l[i] : r[i]}, c, bypass);
+                }
+                engine.processBlock(l.data(), r.data(), mono ? l.data() : r.data(), frames, c, bypass);
+                for (int i = 0; i < frames; ++i)
+                    require(std::abs(l[i] - expected[i].left) < 1.e-6f
+                            && std::abs(r[i] - expected[i].right) < 1.e-6f, "Scena per blocchi diversa dal riferimento");
+            }
+        }
+    }
+
+    void voiceScene()
+    {
+        for (const int rate : {44100, 48000, 96000, 192000})
+        {
+            p::PseudoStereo dsp;
+            dsp.prepare(rate);
+            p::Controls c;
+            auto& stage = c.scene;
+            stage.enabled = 1;
+            c.transientPreserve = 0;
+            stage.size = 0;
+            stage.main = {90, 0, 1};
+            const auto first = dsp.process({0.1f, 0.1f}, c, false);
+            require(first.left > first.right && std::abs(first.left + first.right - 0.2f) < 1.e-6f,
+                    "Ritardo o orientamento iniziale 3D");
+            stage.main.az = -90;
+            dsp.reset();
+            const auto mirror = dsp.process({0.1f, 0.1f}, c, false);
+            require(std::abs(mirror.left - first.right) < 1.e-6f, "Simmetria scena");
+            stage.main.az = 0;
+            stage.reactive = 1;
+            stage.pitchDrive = 1;
+            stage.toneDrive = stage.levelDrive = 0;
+            const auto tone = [&](float hz)
+            {
+                for (int i = 0; i < rate / 3; ++i)
+                {
+                    const float x = 0.14f * std::sin(i * (6.283185307f * hz / rate));
+                    const auto y = dsp.process({x, x}, c, false);
+                    require(std::abs(y.left + y.right - 2*x) < 1.e-6f, "Mid movimento vocale");
+                }
+                return dsp.sceneDirection(0).z;
+            };
+            dsp.reset();
+            const float lower = tone(105);
+            const float higher = tone(290);
+            require(lower < -0.15f && higher > 0.35f, "Tono non collegato all'altezza");
+            stage.reactive = 0;
+            require(std::abs(tone(290)) < 0.001f, "Movimento vocale residuo");
+
+            // Il solo interruttore Movimento vocale deve produrre audio
+            // spaziale anche con Voce 3D e tutte le copie spente.
+            stage.enabled = 0;
+            stage.reactive = stage.toneDrive = 1;
+            stage.pitchDrive = 0;
+            dsp.reset();
+            const auto response = [&](float hz)
+            {
+                double side = 0;
+                for (int i = 0; i < rate/4; ++i)
+                {
+                    const float x = 0.1f * std::sin(i * (6.283185307f * hz / rate));
+                    const auto y = dsp.process({x, x}, c, false);
+                    if (i > rate/8) side += std::abs(y.left - y.right);
+                }
+                require(side > 0.1, "Movimento vocale senza uscita laterale");
+                return dsp.sceneDirection(0).y;
+            };
+            const float dark = response(145);
+            const float bright = response(5000);
+            require(dark < -0.1f && bright > 0.1f, "Brillantezza non collegata al pan");
+            stage.enabled = 1;
+            stage.reactive = 0;
+            tone(145);
+            require(std::abs(dsp.sceneDirection(0).y) < 0.001f, "Pan vocale residuo");
+            for (int k = 0; k < 3; ++k)
+            {
+                stage.objects = 1;
+                stage.copies = {};
+                stage.copies[size_t(k)] = {65, 20, 1, 0.8f, 40, 0, 0};
+                dsp.reset();
+                float energy = 0;
+                for (int i = 0; i < rate / 12; ++i)
+                {
+                    const float x = i == 0 ? 0.25f : 0;
+                    const auto y = dsp.process({x,x}, c, false);
+                    if (i < rate * 0.04 - 1) require(y.left == y.right, "Copia in anticipo");
+                    else energy += std::abs(y.left - y.right);
+                }
+                require(energy > 0.005f, "Copia muta");
+            }
+            stage.copies[0] = {-70, -5, 0.6f, 0.60f, 10, -5, -0.3f};
+            stage.copies[1] = {35, 40, 1, 0.5f, 20, 7, 0.8f};
+            stage.doppler = stage.reactive = stage.guard = 1;
+            stage.size = 0.8f;
+            for (int mode = 0; mode <= 5; ++mode)
+            {
+                stage.path = mode;
+                double midPower = 0, power = 0;
+                for (int i = 0; i < rate / 6; ++i)
+                {
+                    const float x = 0.08f * std::sin(i * 0.18f);
+                    const auto y = dsp.process({x,x}, c, false);
+                    const float mid = (y.left + y.right) * 0.5f;
+                    midPower += mid * mid;
+                    power += x * x;
+                }
+                require(std::abs(10 * std::log10(midPower/power)) < 0.5, "Tolleranza mono scena");
+            }
+            stage.objects = stage.enabled = stage.reactive = stage.guard = 0;
+            dsp.reset();
+            for (int i = 0; i < rate/4; ++i)
+            {
+                const auto y = dsp.process({}, c, false);
+                require(y.left == 0 && y.right == 0, "Coda inattesa dopo reset");
+            }
+            p::SmartGuard guard;
+            guard.prepare(rate);
+            double high = 0, base = 0;
+            for (int i = 0; i < rate / 4; ++i)
+            {
+                const float v = 0.1f * std::sin(i * (6.283185307f * 9000 / rate));
+                const float y = guard.process(v, 2 * v, 1);
+                high += y*y;
+                base += 4*v*v;
+            }
+            require(high < base * 0.45, "Protezione sibilanti inattiva");
+        }
+        // L'automazione con editor chiuso attraversa tutte le rampe. Il bypass
+        // completo deve restituire anche il canale destro originale.
+        ParallaxProcessor instance;
+        instance.setRateAndBufferSizeDetails(48000, 128);
+        instance.prepareToPlay(48000, 128);
+        juce::MidiBuffer midi;
+        juce::AudioBuffer<float> audio(2, 127);
+        for (int pass = 0; pass < 6; ++pass)
+        {
+            auto patch = instance.bank.capture();
+            patch[p::sceneOn] = pass != 0;
+            patch[p::voiceMotion] = float(pass & 1);
+            patch[p::objectEngine] = float((pass / 2) & 1);
+            patch[p::smartGuard] = pass >= 2;
+            patch[p::scenePath] = float(pass);
+            instance.bank.apply(patch, false);
+            p::Patch saved;
+            require(p::Bank::decode(p::Bank::encode(patch), saved) && saved == patch, "Preset scena");
+            for (int block = 0; block < 20; ++block)
+            {
+                for (int j = 0; j < 127; ++j)
+                {
+                    audio.setSample(0, j, 1);
+                    audio.setSample(1, j, 0.75f);
+                }
+                if (pass == 5) instance.processBlockBypassed(audio, midi);
+                else instance.processBlock(audio, midi);
+                for (int j = 0; j < 127; ++j)
+                {
+                    const float l = audio.getSample(0,j), r = audio.getSample(1,j);
+                    require(std::abs(l) <= 1 && std::abs(r) <= 1, "Picco nella scena");
+                    if (pass == 5 && block > 4) require(l == 1 && r == 0.75f, "Bypass scena");
+                }
+            }
+        }
+        std::cout << "SCENE_OK sources=4 trajectories=6 rates=4 voice_motion=ok guard=ok mono=ok\n";
+    }
+
     void matching()
     {
         ParallaxProcessor instance;
@@ -250,6 +450,8 @@ int main()
     {
         juce::ScopedJuceInitialiser_GUI gui;
         stereo();
+        voiceScene();
+        sceneBlocks();
         matching();
         for (int rate : { 44100, 48000, 96000 })
             for (bool mono : { false, true })

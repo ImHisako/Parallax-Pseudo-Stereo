@@ -192,6 +192,7 @@ namespace parallax
             fft.prepare(s);
             midSplit.prepare(s);
             sideSplit.prepare(s);
+            stereoInput = false;
             bands = {};
             spatial = {};
             fast = s.follow(s.fastMs);
@@ -211,6 +212,7 @@ namespace parallax
         {
             midSplit.reset();
             sideSplit.reset();
+            stereoInput = false;
             bands = {};
         }
 
@@ -228,7 +230,10 @@ namespace parallax
                                      bool needSpectrum = true) noexcept
         {
             const auto body = midSplit.process(mid);
-            const auto existing = sideSplit.process(originalSide);
+            // Una sorgente mono ha entrambi gli stati del crossover Side nulli.
+            // Dopo il primo campione stereo conserva anche la coda dei filtri.
+            stereoInput = stereoInput || originalSide != 0;
+            const auto existing = stereoInput ? sideSplit.process(originalSide) : std::array<float, 2> {};
             const auto& spectrum = fft.get();
             std::array<float, 2> allowed {};
             for (size_t b = 0; b < 2; ++b)
@@ -259,6 +264,7 @@ namespace parallax
     private:
         SpectrumAnalyser fft;
         Crossover midSplit, sideSplit;
+        bool stereoInput = false;
         std::array<BandAnalysis, 2> bands {};
         AttackEnvelope spatial;
         float fast = 0, slow = 0, release = 0, adaptation = 0;

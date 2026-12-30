@@ -6,6 +6,21 @@ namespace parallax
 {
     enum class Wave { sine, triangle, square, random, draw };
 
+    struct VoicePoint
+    {
+        float az = 0, el = 0, distance = 1, level = 0, delayMs = 0, semitones = 0, spin = 0;
+    };
+
+    struct SceneControls
+    {
+        float enabled = 0, objects = 0, reactive = 0, guard = 0;
+        int path = 0;
+        float speed = 0.18f, size = 0.35f, focus = 0.8f, doppler = 0;
+        float levelDrive = 0.65f, pitchDrive = 0.6f, toneDrive = 0.5f, pulseDrive = 0.55f;
+        VoicePoint main { 30, 0, 1 };
+        std::array<VoicePoint, 3> copies {};
+    };
+
     // Un campione di controllo. Le percentuali sono rapporti, il guadagno è lineare.
     struct Controls
     {
@@ -22,5 +37,6 @@ namespace parallax
         float azimuthDeg = 35, elevationDeg = 0;
         float neuralStereo = 0, artifactGuard = 0, liveMode = 0, tiltGain = 1, lfeSend = 0;
         float fixedPan = 0, voicePan = 0;
+        SceneControls scene;
     };
 }

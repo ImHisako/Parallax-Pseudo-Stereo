@@ -5,88 +5,110 @@
 #include "Correlation.h"
 #include "Motion.h"
 #include "ParametricStereo.h"
+#include "Simd.h"
 #include "Spatial.h"
+#include "VoiceScene.h"
 #include "WidthAssistant.h"
 #include <algorithm>
 #include <array>
 #include <cmath>
 #include <limits>
+#include <type_traits>
 #include <vector>
 
 namespace parallax
 {
-    // y[n] = g x[n] + x[n-D] - g y[n-D]. Un solo anello per sezione.
-    class AllPass
-    {
-    public:
-        void prepare(double sampleRate, int delayAt48k, float g)
-        {
-            coefficient = g;
-            delay.assign(static_cast<size_t>(std::max(1L, std::lround(delayAt48k * sampleRate / 48000.0))), 0.0f);
-            position = 0;
-            invalid = 0;
-        }
-
-        // Azzeramento logico, senza percorrere tutto il ritardo sul thread audio.
-        void reset() noexcept { invalid = delay.size(); }
-
-        float process(float input) noexcept
-        {
-            const float previous = invalid == 0 ? delay[position] : 0.0f;
-            if (invalid != 0) --invalid;
-            const float output = coefficient * input + previous;
-            delay[position] = input - coefficient * output;
-            if (++position == delay.size())
-                position = 0;
-            return output;
-        }
-
-    private:
-        std::vector<float> delay;
-        size_t position = 0, invalid = 0;
-        float coefficient = 0;
-    };
-
+    // Due bande × due catene all-pass. Un solo indice di scrittura avanza
+    // le venti linee, mantenendo ritardi e coefficienti della versione 1.2.
     class Decorrelator
     {
+        using Quad = std::array<float, 4>;
+        using Pair = std::array<float, 2>;
+        struct Stage
+        {
+            Quad gains;
+            std::array<size_t, 4> taps;
+            std::vector<Quad> history;
+        };
     public:
-        void prepare(double rate, bool upper)
+        void prepare(double rate)
         {
-            // Le prime tre coppie riprendono il laboratorio a 48 kHz.
-            const int delaysA[] { 31, 73, 137, 59, 101 };
-            const int delaysB[] { 43, 89, 113, 67, 127 };
-            const float gainsA[] { 0.50f, -0.60f, 0.40f, -0.32f, 0.51f };
-            const float gainsB[] { -0.45f, 0.55f, -0.35f, 0.38f, -0.47f };
-            for (size_t i = 0; i < a.size(); ++i)
+            constexpr int delaysA[] { 31, 73, 137, 59, 101 };
+            constexpr int delaysB[] { 43, 89, 113, 67, 127 };
+            constexpr float gainsA[] { 0.50f, -0.60f, 0.40f, -0.32f, 0.51f };
+            constexpr float gainsB[] { -0.45f, 0.55f, -0.35f, 0.38f, -0.47f };
+            const auto delay = [rate](int n) { return size_t(std::max(1L, std::lround(n * rate / 48000))); };
+            size_t length = 2;
+            while (length <= delay(137)) length *= 2;
+            mask = length - 1;
+            for (size_t i = 0; i < stages.size(); ++i)
             {
-                a[i].prepare(rate, upper ? delaysA[i] / 2 : delaysA[i], gainsA[i]);
-                b[i].prepare(rate, upper ? delaysB[i] / 2 : delaysB[i], gainsB[i]);
+                auto& s = stages[i];
+                s.gains = { gainsA[i], gainsB[i], gainsA[i], gainsB[i] };
+                s.taps = { delay(delaysA[i]), delay(delaysB[i]), delay(delaysA[i]/2), delay(delaysB[i]/2) };
+                s.history.resize(length);
             }
+            reset();
         }
 
-        void reset() noexcept
-        {
-            for (auto& stage : a) stage.reset();
-            for (auto& stage : b) stage.reset();
-        }
+        void reset() noexcept { cursor = valid = 0; }
 
-        float process(float input, const std::array<float, 3>& character) noexcept
+        Pair process(const Pair& bands, const std::array<float, 3>& character) noexcept
         {
-            float x = input, y = input;
-            float difference = 0;
-            for (size_t i = 0; i < a.size(); ++i)
-            {
-                x = a[i].process(x);
-                y = b[i].process(y);
-                if (i >= 2)
-                    difference += character[i - 2] * depth[i - 2] * (x - y);
-            }
-            return 0.5f * difference;
+            const auto result = valid < mask ? render<true>(bands, character) : render<false>(bands, character);
+            cursor = (cursor + 1) & mask;
+            if (valid < mask) ++valid;
+            return result;
         }
 
     private:
-        static constexpr std::array<float, 3> depth { 0.40f, 0.27f, 0.55f };
-        std::array<AllPass, 5> a, b;
+        template<bool filling>
+        Pair render(const Pair& bands, const std::array<float, 3>& character) noexcept
+        {
+            constexpr float depth[] { 0.40f, 0.27f, 0.55f };
+            Pair difference {};
+           #if PARALLAX_HAS_SSE2
+            auto x = _mm_setr_ps(bands[0], bands[0], bands[1], bands[1]);
+           #else
+            Quad x { bands[0], bands[0], bands[1], bands[1] };
+           #endif
+            for (size_t i = 0; i < stages.size(); ++i)
+            {
+                auto& s = stages[i];
+                const auto read = [&](size_t j)
+                {
+                    if (filling && valid < s.taps[j]) return 0.0f;
+                    return s.history[(cursor - s.taps[j]) & mask][j];
+                };
+                auto& write = s.history[cursor];
+                Quad y;
+               #if PARALLAX_HAS_SSE2
+                const auto g = _mm_loadu_ps(s.gains.data());
+                const auto past = _mm_setr_ps(read(0), read(1), read(2), read(3));
+                const auto out = _mm_add_ps(_mm_mul_ps(g, x), past);
+                _mm_storeu_ps(write.data(), _mm_sub_ps(x, _mm_mul_ps(g, out)));
+                _mm_storeu_ps(y.data(), out);
+                x = out;
+               #else
+                for (size_t j = 0; j < 4; ++j)
+                {
+                    y[j] = s.gains[j] * x[j] + read(j);
+                    write[j] = x[j] - s.gains[j] * y[j];
+                }
+                x = y;
+               #endif
+                if (i >= 2)
+                {
+                    const float weight = character[i-2] * depth[i-2];
+                    difference[0] += weight * (y[0] - y[1]);
+                    difference[1] += weight * (y[2] - y[3]);
+                }
+            }
+            return { 0.5f * difference[0], 0.5f * difference[1] };
+        }
+
+        std::array<Stage, 5> stages;
+        size_t cursor = 0, valid = 0, mask = 0;
     };
 
     class PseudoStereo
@@ -95,13 +117,13 @@ namespace parallax
         void prepare(double rate)
         {
             analysis.prepare({ rate });
-            bands[0].prepare(rate, false);
-            bands[1].prepare(rate, true);
+            decorrelator.prepare(rate);
             adaptation.prepare(rate);
             bass.prepare(rate);
             movingBass.prepare(rate);
             oscillator.prepare(rate);
             spatial.prepare(rate);
+            stage.prepare(rate);
             assistant.prepare(rate);
             parametric.prepare(rate);
             release = static_cast<float>(1.0 - std::exp(-1.0 / (0.050 * rate)));
@@ -126,7 +148,35 @@ namespace parallax
 
         Stereo process(Stereo dry, const Controls& c, bool bypassed, const Ambisonic* field = nullptr) noexcept
         {
-            if (! ready)
+            return render<false>(dry, c, bypassed, field);
+        }
+
+        // Il ramo stabile risolve la selezione del percorso una sola volta
+        // per blocco. Le rampe, il bypass e il monitor passano dal ramo generale.
+        void processBlock(float* left, float* right, const float* inputRight, int frames,
+                          const Controls& c, bool bypassed) noexcept
+        {
+            const auto renderBlock = [&](auto full)
+            {
+                for (int i = 0; i < frames; ++i)
+                {
+                    const auto y = render<decltype(full)::value>({left[i], inputRight[i]}, c, bypassed, nullptr);
+                    left[i] = y.left;
+                    right[i] = y.right;
+                }
+            };
+            if (ready && ! bypassed && bypass == 0 && c.fixedPan == 0 && c.monoCheck == 0
+                && c.scene.reactive == 1 && c.scene.objects == 1 && c.scene.guard == 1)
+                renderBlock(std::true_type {});
+            else
+                renderBlock(std::false_type {});
+        }
+
+    private:
+        template<bool full>
+        Stereo render(Stereo dry, const Controls& c, bool bypassed, const Ambisonic* field) noexcept
+        {
+            if (! full && ! ready)
                 return dry;
             dry = { clean(dry.left), clean(dry.right) };
             // Riserva margine ai prodotti e alle potenze della FFT anche se
@@ -136,7 +186,7 @@ namespace parallax
             const float inputR = std::clamp(dry.right, -bound, bound);
             const float mid = 0.5f * (inputL + inputR);
             const float original = 0.5f * (inputL - inputR);
-            if (bypassed && bypass == 1.0f)
+            if (! full && bypassed && bypass == 1.0f)
             {
                 // Mantieni tempo, acquisizione del riferimento e misura L/R.
                 // A rampa conclusa nessun crossover, FFT o ritardo da far avanzare.
@@ -147,11 +197,16 @@ namespace parallax
                 scene = dry;
                 return dry;
             }
+            const auto& sc = c.scene;
+            const float mainWeight = full ? 1.0f : field ? 0.0f : std::max(sc.enabled, sc.reactive);
+            const bool positioned = ! full && ! field && c.fixedPan >= 1;
+            const bool useStage = full || (! field && ! positioned && (mainWeight > 0 || sc.objects > 0));
             const float space = field ? 1.0f : c.spatial;
-            const float fullPan = (1 - space) * c.fullAutoPan;
+            const float fullPan = full ? 0 : (1 - space) * (1 - std::max(mainWeight, sc.objects)) * c.fullAutoPan;
             float side = 0;
-            const float pan = oscillator.process(c, space < 1);
-            if (space < 1)
+            const bool classic = ! positioned && space < 1 && mainWeight < 1;
+            const float pan = oscillator.process(c, classic);
+            if (classic)
             {
                 classicActive = true;
                 const bool needSpectrum = fullPan < 1 && c.liveMode < 1
@@ -160,8 +215,7 @@ namespace parallax
                 // Rimuovere i bassi prima della modulazione evita di
                 // trasportarli sopra il taglio con un movimento veloce.
                 const float movingLow = movingBass.process(allowed[0], c.bassMonoHz);
-                const auto decorrelated = parametric.process(analysis, c, {
-                    bands[0].process(allowed[0], c.character), bands[1].process(allowed[1], c.character) });
+                const auto decorrelated = parametric.process(analysis, c, decorrelator.process(allowed, c.character));
                 const float spread = decorrelated[0] + decorrelated[1]
                                    + pan * (c.lowMotion * movingLow + c.highMotion * allowed[1]);
                 side = bass.process(spread, c.bassMonoHz);
@@ -172,20 +226,31 @@ namespace parallax
                 clearClassic();
             }
             float colour = 0;
-            if (space > 0)
+            const bool spatialAudible = ! positioned && space > 0 && mainWeight < 1;
+            const float attack = spatialAudible || useStage
+                ? analysis.spatialAttack(mid, ! classic, c.autoMode > 0 && c.liveMode < 1) : 0;
+            if (spatialAudible)
             {
-                const float attack = analysis.spatialAttack(mid, space >= 1, c.autoMode > 0 && c.liveMode < 1);
                 const auto cues = spatial.process(mid, c, attack, field);
                 side = (1 - space) * side + space * cues.side;
                 colour = space * cues.mid * c.mix * std::min(c.width, 1.0f);
             }
             else
             {
-                analysis.resetSpatial();
-                spatial.reset();
+                if (! useStage) analysis.resetSpatial();
+                if (space > 0) { spatial.clearAudio(); spatial.advance(c); }
+                else spatial.reset();
             }
+            if (useStage)
+            {
+                const auto cues = stage.process<full>(mid, c, mainWeight, attack);
+                side = (1 - mainWeight) * side + cues.side;
+                colour = (1 - mainWeight) * colour + cues.mid * c.mix * std::min(c.width, 1.0f);
+            }
+            else stage.stop();
             const float width = assistant.process(mid, original, side * c.width, c, analysis.spectrum().source);
-            const float delta = side * width * c.mix * adaptation.get() * c.gain;
+            const float added = stage.protect(mid, side * width * c.mix * adaptation.get(), full ? 1 : field ? 0 : sc.guard);
+            const float delta = added * c.gain;
             const float l = c.gain * (inputL + colour);
             const float r = c.gain * (inputR + colour);
 
@@ -208,8 +273,8 @@ namespace parallax
             }
             // Posizione fissa per ingressi mono/stereo, anche a Mix zero.
             // La legge lineare conserva il Mid e azzera il lato opposto agli
-            // estremi. Tenere attivo il motore permette il rientro senza salti.
-            const float fixed = field == nullptr ? c.fixedPan : 0.0f;
+            // estremi. La rampa riattiva gli effetti prima del rientro.
+            const float fixed = full || field ? 0.0f : c.fixedPan;
             if (fixed > 0)
             {
                 const float voice = mid * c.gain * fixed;
@@ -224,7 +289,7 @@ namespace parallax
             scene = out;
             adaptation.observe(out, ! bypassed && fixed < 1 && fullPan < 1 && c.width * c.mix > 0.0001f, c.monoSafe);
 
-            if (! bypassed && bypass == 0 && c.monoCheck == 0)
+            if (full || (! bypassed && bypass == 0 && c.monoCheck == 0))
                 return out;
             bypass = std::clamp(bypass + (bypassed ? bypassStep : -bypassStep), 0.0f, 1.0f);
             if (bypass == 1.0f)
@@ -245,6 +310,7 @@ namespace parallax
                      right + bypass * (dry.right - right) };
         }
 
+    public:
         const Analysis& getAnalysis() const noexcept { return analysis; }
         CorrelationReading correlation() const noexcept { return adaptation.correlation(); }
         float widthFactor() const noexcept { return adaptation.get(); }
@@ -253,6 +319,8 @@ namespace parallax
         Stereo stereoScene() const noexcept { return scene; }
         float referenceRatio() const noexcept { return assistant.referenceRatio(); }
         float spatialTurns() const noexcept { return spatial.turns(); }
+        const Direction& sceneDirection(size_t i) const noexcept { return stage.direction(i); }
+        float sceneDistance(size_t i) const noexcept { return stage.distance(i); }
 
     private:
         static float clean(float x) noexcept
@@ -263,7 +331,7 @@ namespace parallax
 
         void clearClassic() noexcept
         {
-            for (auto& band : bands) band.reset();
+            decorrelator.reset();
             bass.reset();
             movingBass.reset();
             parametric.reset();
@@ -275,6 +343,7 @@ namespace parallax
             analysis.reset();
             clearClassic();
             spatial.clearAudio();
+            stage.reset();
             sideTrim = outputTrim = 1;
         }
 
@@ -286,11 +355,12 @@ namespace parallax
 
         Analysis analysis;
         Stereo scene {};
-        std::array<Decorrelator, 2> bands;
+        Decorrelator decorrelator;
         AdaptiveWidth adaptation;
         SideHighPass bass, movingBass;
         Motion oscillator;
         SpatialRenderer spatial;
+        VoiceScene stage;
         WidthAssistant assistant;
         ParametricStereo parametric;
         bool ready = false, classicActive = false;

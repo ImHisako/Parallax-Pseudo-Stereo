@@ -7,8 +7,8 @@
 class ParallaxDrawPad final : public juce::Component, public juce::SettableTooltipClient
 {
 public:
-    ParallaxDrawPad(parallax::State& state, parallax::EditSession& history)
-        : edits(history), selector(state.getParameter("shape"))
+    ParallaxDrawPad(parallax::State& state, parallax::EditSession& history, bool selectShape = true)
+        : edits(history), selector(selectShape ? state.getParameter("shape") : nullptr)
     {
         setComponentID("trajectory");
         setWantsKeyboardFocus(true);
@@ -120,6 +120,7 @@ private:
     }
     void activate()
     {
+        if (! selector) return;
         selector->beginChangeGesture();
         selector->setValueNotifyingHost(selector->convertTo0to1(float(parallax::Wave::draw)));
         selector->endChangeGesture();

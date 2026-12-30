@@ -30,7 +30,14 @@ namespace
         "curve2", "curve3", "curve4", "curve5", "curve6", "curve7", "autoMode",
         "referenceMatch", "referenceDb", "fullAutoPan", "panDepth", "panReverse",
         "spatialMode", "azimuth", "elevation", "neuralStereo", "artifactGuard", "liveMode",
-        "referenceTilt", "lfeSend", "fixedPan", "voicePan"
+        "referenceTilt", "lfeSend", "fixedPan", "voicePan",
+        "sceneOn", "objectEngine", "voiceMotion", "smartGuard", "scenePath", "sceneRate",
+        "sceneSize", "sceneFocus", "doppler", "levelDrive", "pitchDrive", "toneDrive",
+        "pulseDrive", "mainAz", "mainEl", "mainDist", "objAAz", "objAEl",
+        "objADist", "objALevel", "objADelay", "objAPitch", "objASpeed", "objBAz",
+        "objBEl", "objBDist", "objBLevel", "objBDelay", "objBPitch", "objBSpeed",
+        "objCAz", "objCEl", "objCDist", "objCLevel", "objCDelay", "objCPitch",
+        "objCSpeed"
     };
     static_assert(std::size(ids) == p::count);
 
@@ -89,7 +96,7 @@ namespace
         juce::MemoryBlock state;
         plugin.getStateInformation(state);
         const auto xml = juce::AudioProcessor::getXmlFromBinary(state.getData(), int(state.getSize()));
-        require(xml && xml->hasTagName("ParallaxState") && xml->getIntAttribute("version") == 7,
+        require(xml && xml->hasTagName("ParallaxState") && xml->getIntAttribute("version") == 8,
                 "Schema dello stato cambiato");
         reopened.setStateInformation(state.getData(), int(state.getSize()));
         const auto patch = reopened.bank.capture();

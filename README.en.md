@@ -10,16 +10,18 @@ Use **Spatial Mode** for [binaural 3D, 4D and 8D orbits, and Ambisonics](docs/sp
 
 Use **Left only**, **Centre** or **Right only** to place your voice, or drag the control to any position in between. The **IT / EN** gear lets you switch the editor between Italian and English.
 
-## Download Parallax 1.2.0 for Windows x64
+## Download Parallax 1.3.0 for Windows x64
 
-- [Equalizer APO and Voicemeeter Banana](https://github.com/ImHisako/Parallax-Pseudo-Stereo/releases/download/v1.2.0/Parallax-1.2.0-Voicemeeter-x64.zip) · Includes the VST2 DLL, B1/B2 profiles and a Discord setup guide.
-- [Full package](https://github.com/ImHisako/Parallax-Pseudo-Stereo/releases/download/v1.2.0/Parallax-1.2.0-Windows-x64.zip) · Also includes the VST3 plugin, the standalone app and Parallax Mic.
+- [Equalizer APO and Voicemeeter Banana](https://github.com/ImHisako/Parallax-Pseudo-Stereo/releases/download/v1.3.0/Parallax-1.3.0-Voicemeeter-x64.zip) · Includes the VST2 DLL, B1/B2 profiles and a Discord setup guide.
+- [Full package](https://github.com/ImHisako/Parallax-Pseudo-Stereo/releases/download/v1.3.0/Parallax-1.3.0-Windows-x64.zip) · Also includes the VST3 plugin, the standalone app and Parallax Mic.
 
-Extract one archive. The binaries are unsigned. The [experimental driver for lab testing](https://github.com/ImHisako/Parallax-Pseudo-Stereo/releases/tag/driver-v0.8.1) is available separately as an unsigned pre-release. The bundled `LEGGIMI.md` and the supporting guides linked below are in Italian. The full Discord walkthrough is available in English on this page.
+Extract one archive. The binaries are unsigned. The [experimental driver for lab testing](https://github.com/ImHisako/Parallax-Pseudo-Stereo/releases/tag/driver-v0.8.2) is available separately as an unsigned pre-release. The bundled `LEGGIMI.md` and the supporting guides linked below are in Italian. The full Discord walkthrough is available in English on this page.
 
-[Quick start](docs/inizia.md) · [Changelog](CHANGELOG.md) · [Release and SHA-256 checksums](https://github.com/ImHisako/Parallax-Pseudo-Stereo/releases/tag/v1.2.0)
+[Quick start](docs/inizia.md) · [Changelog](CHANGELOG.md) · [Release and SHA-256 checksums](https://github.com/ImHisako/Parallax-Pseudo-Stereo/releases/tag/v1.3.0)
 
 ## Guides and resources
+
+Parallax includes a [3D scene](docs/scena-3d.md) with three optional voice copies, speech-driven movement and three-band protection.
 
 - [Set up Discord with Voicemeeter Banana and Equalizer APO](#stereo-voice-on-discord-with-voicemeeter-banana) · Use `Parallax.dll` on its own to pan your voice from right to left, even with both editors closed.
 - [Parallax Mic, Bridge and Full Auto Pan for Discord](docs/microfono.md) · You can use [standard VB-CABLE](https://vb-audio.com/Cable/). Choose **CABLE Input** as the output in Parallax Mic and **CABLE Output** as the input in Discord. The app starts with its built-in effects. To control the effects from the VST2 plugin on the selected output, stop the microphone and choose **Bridge per Equalizer APO** (Bridge for Equalizer APO). Use the DLL from the same full package for Full Auto Pan, Pan Depth and Reverse.
@@ -45,7 +47,7 @@ Banana sends your voice to both channels of B1. Parallax then pans it between th
 
 ### 1. Prepare the files on Windows x64
 
-Install [Voicemeeter Banana](https://vb-audio.com/Voicemeeter/banana.htm) and [Equalizer APO](https://sourceforge.net/projects/equalizerapo/). Restart Windows after installation. Download and extract the [Voicemeeter package](https://github.com/ImHisako/Parallax-Pseudo-Stereo/releases/download/v1.2.0/Parallax-1.2.0-Voicemeeter-x64.zip).
+Install [Voicemeeter Banana](https://vb-audio.com/Voicemeeter/banana.htm) and [Equalizer APO](https://sourceforge.net/projects/equalizerapo/). Restart Windows after installation. Download and extract the [Voicemeeter package](https://github.com/ImHisako/Parallax-Pseudo-Stereo/releases/download/v1.3.0/Parallax-1.3.0-Voicemeeter-x64.zip).
 
 Close the editors and back up any existing Parallax DLL. For a standard installation, copy the two files to the folders below. If you downloaded the full package, both files are under `VST2`.
 

@@ -75,7 +75,12 @@ namespace parallax
     {
         Patch result;
         for (size_t i = 0; i < result.size(); ++i)
-            result[i] = raw[i]->load(std::memory_order_relaxed);
+        {
+            const auto v = raw[i]->load(std::memory_order_relaxed);
+            // Stessa precisione centesimale del preset anche dopo il passaggio
+            // per i valori normalizzati della DAW (es. 30.0000019 per 30%).
+            result[i] = i >= sceneOn ? std::round(v * 100) / 100.0f : v;
+        }
         return result;
     }
 
@@ -104,7 +109,7 @@ namespace parallax
     juce::String Bank::encode(const Patch& values)
     {
         juce::XmlElement xml("ParallaxPreset");
-        xml.setAttribute("version", 5);
+        xml.setAttribute("version", 6);
         for (size_t i = 0; i < values.size(); ++i)
             xml.setAttribute(definitions[i].id, juce::String(values[i], 2));
         return xml.toString();
@@ -117,15 +122,15 @@ namespace parallax
         const auto xml = juce::parseXML(text);
         if (! xml || ! xml->hasTagName("ParallaxPreset")) return false;
         const auto version = xml->getStringAttribute("version");
-        if (version == "1" || version == "2" || version == "3" || version == "4")
+        if (version == "1" || version == "2" || version == "3" || version == "4" || version == "5")
         {
             const int expected = version == "1" ? fullAutoPan : version == "2" ? spatialMode
-                               : version == "3" ? neuralStereo : fixedPan;
+                               : version == "3" ? neuralStereo : version == "4" ? fixedPan : sceneOn;
             if (xml->getNumAttributes() != 1 + expected) return false;
             for (int i = expected; i < count; ++i)
                 xml->setAttribute(definitions[i].id, double(definitions[i].initial));
         }
-        else if (version != "5") return false;
+        else if (version != "6") return false;
         return parseValues(*xml, result, false);
     }
 }

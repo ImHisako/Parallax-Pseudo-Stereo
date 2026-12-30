@@ -1,4 +1,5 @@
 #include "PluginEditor.h"
+#include "ScenePanel.h"
 #include "ParallaxArtwork.h"
 #include "Source/PluginProcessor.h"
 #include "Source/VST2/Voicemeeter.h"
@@ -329,6 +330,17 @@ ParallaxEditor::ParallaxEditor(ParallaxProcessor& owner, u::LanguagePreference& 
     status.setColour(juce::Label::textColourId, u::soft);
     addAndMakeVisible(status);
     addAndMakeVisible(meters);
+    scenePanel = std::make_unique<ParallaxScenePanel>(owner.parameters, owner.meters(), edits, styleButton);
+    for (int i = p::sceneOn; i < p::count; ++i)
+    {
+        addParameter(p::Key(i));
+        scenePanel->attach(p::Key(i), *controls[size_t(i)]);
+    }
+    action(sceneButton, "openStage", [this] {
+        scenePanel->setVisible(true);
+        scenePanel->toFront(false);
+    });
+    addChildComponent(*scenePanel);
     pad.setExplicitFocusOrder(++focusOrder);
     addAndMakeVisible(pad);
     languageChanged(preference.get());
@@ -409,6 +421,8 @@ void ParallaxEditor::languageChanged(u::Language selected)
     syncStatus.setText(sceneStatus(plugin.performance.status(), tr), juce::dontSendNotification);
     pad.setLanguage(tr);
     meters.setLanguage(tr);
+    scenePanel->setLanguage(tr);
+    describe(sceneButton, tr("Scena 3D", "3D Scene"), tr("Apri regia e sorgenti vocali", "Open the stage and voice objects"));
     for (const auto& row : rows)
     {
         auto& control = *controls[row.key];
@@ -550,7 +564,7 @@ void ParallaxEditor::addParameter(p::Key key)
 {
     auto& state = plugin.parameters;
     const auto& d = p::definitions[key];
-    if (key == p::character || key == p::rateSync || key == p::shape || key == p::spatialMode)
+    if (key == p::character || key == p::rateSync || key == p::shape || key == p::spatialMode || key == p::scenePath)
     {
         auto box = std::make_unique<juce::ComboBox>();
         box->addItemList(state.getParameter(d.id)->getAllValueStrings(), 1);
@@ -603,6 +617,11 @@ void ParallaxEditor::refresh()
     const int bed = out >= 6 ? out : 0;
     const bool foaOut = out == 4;
     const bool canPosition = ! foaIn && out == 2;
+    sceneButton.setEnabled(canPosition);
+    if (! canPosition) scenePanel->setVisible(false);
+    if (scenePanel->isVisible()) scenePanel->update(patch);
+    sceneButton.setToggleState(canPosition && (patch[p::sceneOn] || patch[p::voiceMotion]
+                               || patch[p::objectEngine] || patch[p::smartGuard]), juce::dontSendNotification);
     const bool hold = canPosition && patch[p::fixedPan] > 0;
     if (mode != selected || decode != foaIn || encode != foaOut || bedChannels != bed || fixed != hold)
     {
@@ -681,6 +700,11 @@ void ParallaxEditor::timerCallback()
 
 bool ParallaxEditor::keyPressed(const juce::KeyPress& key)
 {
+    if (key == juce::KeyPress::escapeKey && scenePanel->isVisible())
+    {
+        scenePanel->setVisible(false);
+        return true;
+    }
     if (! key.getModifiers().isCommandDown()) return false;
     const auto code = key.getKeyCode();
     if (code == 'Z' || code == 'z')
@@ -788,7 +812,9 @@ void ParallaxEditor::resized()
         else if (key == p::spatialMode) place(*controls[key], row.x, row.y, row.w, 29);
         else place(*controls[key], row.x, rowY(key, row.y) + 21, row.w, 29);
     }
-    place(livePanel, 884, 275, 121, 30);
+    place(sceneButton, 822, 275, 93, 30);
+    place(livePanel, 920, 275, 85, 30);
+    place(*scenePanel, 16, 73, 1008, 629);
     for (int i = 0; i < 4; ++i)
     {
         place(sceneButtons[size_t(i)], 359 + 84 * i, 125, 78, 35);

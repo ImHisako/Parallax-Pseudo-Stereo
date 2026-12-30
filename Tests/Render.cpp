@@ -12,12 +12,26 @@ int main(int argc, char** argv)
     if (argc == 4)
     {
         const std::string_view mode = argv[3];
-        if (mode != "3d" && mode != "4d" && mode != "8d" && mode != "ambisonics")
-            return 2;
-        controls.spatial = 1;
-        controls.orbit = mode == "4d" || mode == "8d";
-        controls.vertical = mode == "8d";
-        controls.ambisonic = mode == "ambisonics";
+        if (mode == "scene" || mode == "reactive" || mode == "objects")
+        {
+            auto& stage = controls.scene;
+            stage.enabled = stage.guard = 1;
+            stage.main = { 0, 0, 1 };
+            stage.reactive = mode != "scene";
+            stage.objects = mode == "objects";
+            stage.path = 2;
+            stage.speed = 0.26f;
+            stage.copies = {{ {65,-12,1.3f,0.65f,19,-3}, {-62,23,1.5f,0.55f,32,4}, {142,10,2.4f,0.46f,175,0,0.13f} }};
+        }
+        else
+        {
+            if (mode != "3d" && mode != "4d" && mode != "8d" && mode != "ambisonics")
+                return 2;
+            controls.spatial = 1;
+            controls.orbit = mode == "4d" || mode == "8d";
+            controls.vertical = mode == "8d";
+            controls.ambisonic = mode == "ambisonics";
+        }
     }
     std::ifstream input(argv[1], std::ios::binary);
     std::ofstream output(argv[2], std::ios::binary);

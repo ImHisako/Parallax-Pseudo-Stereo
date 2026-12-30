@@ -94,6 +94,12 @@ def test_parameters(handle, effect, call):
     names.extend([b"Auto", b"Match", b"RefSM", b"FullPan", b"PanDpth", b"Reverse"])
     names.extend([b"Spatial", b"Azimuth", b"Elev", b"Neural", b"Guard", b"Live", b"RefTilt", b"LFE"])
     names.extend([b"Fixed", b"VcePan"])
+    names.extend([b"Scene", b"Objects", b"VceMove", b"Smart", b"Path", b"Speed"])
+    names.extend([b"Size", b"Focus", b"Doppler", b"Level", b"Pitch", b"Bright", b"Rhythm"])
+    names.extend([b"MainAz", b"MainEl", b"MainDst"])
+    names.extend([b"AAz", b"AEl", b"ADst", b"AVol", b"ADly", b"ATune", b"ASpin"])
+    names.extend([b"BAz", b"BEl", b"BDst", b"BVol", b"BDly", b"BTune", b"BSpin"])
+    names.extend([b"CAz", b"CEl", b"CDst", b"CVol", b"CDly", b"CTune", b"CSpin"])
     assert effect.flags & 32 and effect.params == len(names)
     for i, expected in enumerate(names):
         name = c.create_string_buffer(8)
@@ -189,6 +195,18 @@ def test_stereo(handle, effect, call):
         assert call(44, value=0)
         effect.set(handle, 41, 0.0)
         effect.set(handle, 30, 0.0)
+        for index in (43, 44, 45, 46):
+            effect.set(handle, index, 1.0)
+        effect.set(handle, 47, 0.6)
+        voice = (Float * 2048)(*(0.1 * math.sin(i * 0.14) for i in range(2048)))
+        for _ in range(6):
+            effect.replace(handle, Channels(voice, voice), outputs, len(voice))
+            assert all(math.isfinite(x) and abs(x) <= 1 for x in (*left[:2048], *right[:2048]))
+        assert max(abs(left[i] - right[i]) for i in range(2048)) > 0.001
+        effect.set(handle, 45, 0.0)
+        assert effect.get(handle, 45) == 0 and effect.get(handle, 44) == 1
+        for index in (43, 44, 46, 47):
+            effect.set(handle, index, 0.0)
     finally:
         call(12, value=0)
 

@@ -55,18 +55,18 @@ namespace
             for (int k = 0; k < p::count; ++k)
                 require(close(saved[k], snapshot[k]), p::definitions[k].id);
             const auto copy = saved;
-            for (int version : { 1, 2, 3, 4 })
+            for (int version : { 1, 2, 3, 4, 5 })
             {
                 auto legacy = juce::parseXML(xml);
                 legacy->setAttribute("version", version);
                 const int first = version == 1 ? p::fullAutoPan : version == 2 ? p::spatialMode
-                                : version == 3 ? p::neuralStereo : p::fixedPan;
+                                : version == 3 ? p::neuralStereo : version == 4 ? p::fixedPan : p::sceneOn;
                 for (int k = first; k < p::count; ++k)
                     legacy->removeAttribute(p::definitions[k].id);
                 saved[p::spatialMode] = 4;
                 require(p::Bank::decode(legacy->toString(), saved) && saved == copy, "Preset non migrato");
             }
-            for (auto invalid : { xml.replace("width=", "missing="), xml.replace("version=\"5\"", "version=\"9\""),
+            for (auto invalid : { xml.replace("width=", "missing="), xml.replace("version=\"6\"", "version=\"9\""),
                                   xml.replace("width=\"", "width=\"nan"), xml.replace("width=\"", "width=\"999") })
                 require(! p::Bank::decode(invalid, saved) && saved == copy, "Preset non valido accettato");
         }
@@ -415,6 +415,63 @@ namespace
             button("slotA").onClick();
             require(! slider->isVisible() && get("motion")->isVisible() && instance.bank.capture()[p::shape] == 4,
                     "Ripristino dei controlli stereo");
+            auto* stage = get("scenePanel");
+            const auto openStage = [&] { button("openStage").onClick(); };
+            const auto stageButton = [&](const char* id) -> juce::TextButton&
+            {
+                auto* b = dynamic_cast<juce::TextButton*>(stage->findChildWithID(id));
+                require(b != nullptr, id);
+                return *b;
+            };
+            const auto beforeStage = instance.bank.capture();
+            openStage();
+            require(stage->isVisible() && instance.bank.capture() == beforeStage, "Apertura scena distruttiva");
+            auto& reactive = stageButton("voiceMotion");
+            auto& objects = stageButton("objectEngine");
+            require(! reactive.getToggleState() && ! objects.getToggleState(), "Scena attiva di default");
+            reactive.setToggleState(true, juce::sendNotificationSync);
+            require(instance.bank.capture()[p::voiceMotion] == 1 && instance.bank.capture()[p::objectEngine] == 0,
+                    "Movimento vocale indipendente");
+            objects.setToggleState(true, juce::sendNotificationSync);
+            reactive.setToggleState(false, juce::sendNotificationSync);
+            require(instance.bank.capture()[p::voiceMotion] == 0 && instance.bank.capture()[p::objectEngine] == 1,
+                    "Spegnimento del solo movimento");
+            stageButton("source1").onClick();
+            require(stage->findChildWithID("objAPitch")->isVisible() && ! stage->findChildWithID("mainAz")->isVisible(),
+                    "Selettore oggetti");
+            openStage();
+            preview("Parallax-Scene-EN.png");
+            stageButton("source0").onClick();
+            auto scene = instance.bank.capture();
+            scene[p::sceneOn] = scene[p::voiceMotion] = scene[p::smartGuard] = 1;
+            scene[p::scenePath] = 5;
+            instance.bank.apply(scene, false);
+            preference.select(Language::italian);
+            openStage();
+            require(reactive.getButtonText() == "Movimento vocale" && stage->findChildWithID("stageCurve")->isVisible(),
+                    "Etichette e traiettoria della scena");
+            for (int w : { 832, 1040, 1664 })
+            {
+                editor.setSize(w, w * 9 / 13);
+                require(editor.getLocalBounds().contains(stage->getBoundsInParent()), "Scena fuori finestra");
+                for (auto* child : stage->getChildren())
+                    if (child->isVisible())
+                        require(stage->getLocalBounds().contains(child->getBounds()), "Controllo scena fuori finestra");
+            }
+            editor.setSize(1040, 720);
+            preview("Parallax-Scene-IT.png");
+            const auto point = juce::Point<float>(515, 220);
+            const auto now = juce::Time::getCurrentTime();
+            juce::MouseEvent drag(juce::Desktop::getInstance().getMainMouseSource(), point,
+                                  juce::ModifierKeys::leftButtonModifier, 1, 0, 0, 0, 0, stage, stage, now, point, now, 1, false);
+            stage->mouseDown(drag);
+            stage->mouseUp(drag);
+            require(instance.bank.capture()[p::mainAz] < 0 && instance.bank.capture()[p::mainDist] > 2, "Trascinamento 3D");
+            button("undo").onClick();
+            require(instance.bank.capture() == scene, "Annullamento del gesto 3D");
+            stageButton("closeStage").onClick();
+            require(! stage->isVisible() && instance.bank.capture() == scene, "Chiusura scena distruttiva");
+            preference.select(Language::english);
         }
         u::LanguagePreference loaded(file.getFile());
         ParallaxEditor reopened(instance, loaded);
@@ -472,7 +529,9 @@ namespace
         for (int i = 0; i < p::count; ++i)
         {
             if (i >= p::curve0 && i <= p::curve7) continue;
-            auto* control = get(p::definitions[i].id);
+            auto* control = i < p::sceneOn ? get(p::definitions[i].id)
+                : get("scenePanel")->findChildWithID(p::definitions[i].id);
+            require(control != nullptr, p::definitions[i].id);
             auto* tip = dynamic_cast<juce::SettableTooltipClient*>(control);
             const bool focus = i == p::lfeSend ? ! control->isEnabled() : control->getWantsKeyboardFocus();
             require(focus && control->getExplicitFocusOrder() > 0

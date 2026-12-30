@@ -1,5 +1,9 @@
 # Parallax · Editor e preset
 
+## Scena 3D
+
+Nella versione di sviluppo premi **Scena 3D** accanto a **Live / I/O**. Aprire e chiudere la mappa lascia invariato il suono. La [guida alla scena](scena-3d.md) spiega come trascinare la voce, creare tre copie indipendenti e attivare o disattivare il movimento controllato dalla voce.
+
 ## Posizione della voce
 
 Dalla versione 1.2 scegli **Solo L**, **Centro** o **Solo R** in **Spazio e uscita**. Il pulsante attiva **Posizione fissa** e spegne **Prova mono**. Un solo Annulla ripristina la situazione precedente. Per tornare al pan automatico o alla modalità spaziale di prima, disattiva **Posizione fissa**.
@@ -20,7 +24,7 @@ I nomi dei preset di fabbrica e dei parametri esposti alla DAW rimangono invaria
 
 Il selettore dei preset apre una lista interna all'editor. Un secondo clic su **Personalizzato**, sul nome del preset o sulla freccia chiude la lista lasciando intatte le regolazioni e la cronologia. Un clic su una riga applica subito i parametri. Puoi usare le frecce e Invio per scegliere o Esc per chiudere. Il motore mantiene le rampe di transizione per evitare click. Il test `editor_presets` misura 128 selezioni dalla chiamata della riga all'aggiornamento dei parametri, esclusi il mouse fisico e il ridisegno.
 
-Il menu in alto contiene Init e i sette [preset di fabbrica](../Presets/Factory.xml). Con Init si torna ai valori iniziali. Quando i controlli differiscono da quelli di fabbrica il menu indica Personalizzato. Apri e Salva gestiscono un file XML v5 con tutti i 43 parametri, compresi i [controlli spaziali](spaziale.md). I preset v1–v4 si aprono con Posizione fissa disattivata. I preset v1, v2 e v3 inizializzano i nuovi parametri [Live / I/O](live.md) ai valori di fabbrica. I preset v1 e v2 si aprono in Stereo. I preset v1 recuperano anche [Full Auto Pan](microfono.md) spento. I valori vengono controllati prima di applicare il file. I messaggi di stato appaiono sotto Acquisisci riferimento.
+Il menu in alto contiene Init e i sette [preset di fabbrica](../Presets/Factory.xml). Con Init si torna ai valori iniziali. Quando i controlli differiscono da quelli di fabbrica il menu indica Personalizzato. Apri e Salva gestiscono un file XML v6 con tutti gli 80 parametri, compresi i [controlli spaziali](spaziale.md). I preset v1–v5 si aprono con i quattro interruttori della nuova scena spenti. I preset v1–v4 si aprono con Posizione fissa disattivata. I preset v1, v2 e v3 inizializzano i nuovi parametri [Live / I/O](live.md) ai valori di fabbrica. I preset v1 e v2 si aprono in Stereo. I preset v1 recuperano anche [Full Auto Pan](microfono.md) spento. I valori vengono controllati prima di applicare il file. I messaggi di stato appaiono sotto Acquisisci riferimento.
 
 All'apertura dell'editor le memorie A e B partono dalla regolazione corrente. Selezionare A, scegliere un preset e passare a B per ritrovare il punto di partenza. **A > B** copia A sopra B e azzera la cronologia della destinazione. Il verso dipende dalla memoria selezionata. Annulla e Ripeti conservano fino a 100 operazioni per ciascuna memoria. Un cambio di preset o un tratto disegnato sono una sola operazione. Si possono usare anche Ctrl+Z, Ctrl+Y e Ctrl+Maiusc+Z. La DAW salva i parametri attivi. Le memorie di confronto e le cronologie durano fino alla chiusura dell'editor.
 

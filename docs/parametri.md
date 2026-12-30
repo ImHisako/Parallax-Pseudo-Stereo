@@ -1,6 +1,6 @@
 # Parallax · Parametri e stato
 
-Il [motore adattivo](motore-adattivo.md) funziona anche a editor chiuso. Dalla versione 1.2 l'host può salvare e automatizzare tutti i 43 parametri. Per il primo ascolto in Stereo lasciare Width al 100%, confrontare Mix a 0 e 100% e alzare Motion su una sorgente con armoniche alte. Con Mono Check si ascolta il centro su entrambi i canali.
+Il [motore adattivo](motore-adattivo.md) funziona anche a editor chiuso. La versione di sviluppo espone 80 parametri, mantenendo gli ID e l'ordine dei primi 43 della 1.2. Per il primo ascolto in Stereo lasciare Width al 100%, confrontare Mix a 0 e 100% e alzare Motion su una sorgente con armoniche alte. Con Mono Check si ascolta il centro su entrambi i canali.
 
 ## Identificatori e valori iniziali
 
@@ -44,6 +44,17 @@ L'indice serve agli host VST2. Gli ID di [Parameters.h](../Source/Parameters.h) 
 | 40 | LFE Send | `lfeSend` | 0…100%, passo 1 | 0% |
 | 41 | Fixed Position | `fixedPan` | spento o acceso | spento |
 | 42 | Voice Pan | `voicePan` | −100…+100%, passo 1 | 0% |
+| 43–46 | 3D Scene, Voice Object Engine, Voice Motion, Smart Guard | `sceneOn`, `objectEngine`, `voiceMotion`, `smartGuard` | interruttori indipendenti | spenti |
+| 47 | Trajectory | `scenePath` | Fissa, Orbita, Otto, Spirale, Deriva, Disegno | Fissa |
+| 48 | Speed | `sceneRate` | 0,01…3 Hz | 0,18 Hz |
+| 49–51 | Size, Focus, Doppler | `sceneSize`, `sceneFocus`, `doppler` | 0…100% | 35%, 80%, 0% |
+| 52–55 | Movimento vocale | `levelDrive`, `pitchDrive`, `toneDrive`, `pulseDrive` | −100…100% | 65%, 60%, 50%, 55% |
+| 56–58 | Voce principale | `mainAz`, `mainEl`, `mainDist` | ±180°, ±90°, 0,30…6 m | 30°, 0°, 1 m |
+| 59–65 | Copia A | `objAAz`, `objAEl`, `objADist`, `objALevel`, `objADelay`, `objAPitch`, `objASpeed` | come la voce, poi 0…100%, 0…400 ms, ±12 semitoni, ±2 Hz | 65°, −12°, 1,3 m, 34%, 19 ms, −3, 0 Hz |
+| 66–72 | Copia B | stessi suffissi con prefisso `objB` | come A | −62°, 23°, 1,5 m, 30%, 32 ms, +4, 0 Hz |
+| 73–79 | Copia C | stessi suffissi con prefisso `objC` | come A | 142°, 10°, 2,4 m, 23%, 175 ms, 0, 0,13 Hz |
+
+La [scena 3D](scena-3d.md) riutilizza gli otto punti della curva Draw. Tutti i nuovi parametri accettano automazione, A/B e OSC. Le posizioni animate sono transitorie e non scrivono automazione nell'host.
 
 Con [Posizione fissa](editor-preset.md#posizione-della-voce) attiva, Parallax prende la media M dell'ingresso stereo o il microfono mono e applica il guadagno di uscita. Dato p = Voice Pan / 100, i canali prima del limiter sono L = M × (1 − p) e R = M × (1 + p). La media resta M. Agli estremi l'ampiezza sul lato attivo raddoppia, quindi conviene lasciare 6,1 dB di margine. Il limiter resta operativo.
 
@@ -69,6 +80,6 @@ Ogni blocco acquisisce i valori atomici di JUCE. Il motore avanza le rampe per c
 
 ## Stato dell'istanza
 
-Lo stato `ParallaxState` versione 7 contiene i 43 valori di `AudioProcessorValueTreeState`. Il salvataggio usa una copia dello stato. Il ripristino controlla versione, ID e valori prima di applicare l'intero insieme. Le sessioni in versione 1, 2, 3, 4, 5 o 6 recuperano rispettivamente gli 11, 27, 30, 33, 36 o 41 valori originali e inizializzano gli altri ai valori di fabbrica. Uno stato vuoto della fase 3 lascia invariati i valori correnti. La fase dell'orbita, la posizione di riproduzione, il BPM dell'host e le rampe in corso sono transitori.
+Lo stato `ParallaxState` versione 8 contiene gli 80 valori di `AudioProcessorValueTreeState`. Il salvataggio usa una copia dello stato. Il ripristino controlla versione, ID e valori prima di applicare l'intero insieme. Le sessioni in versione 1, 2, 3, 4, 5, 6 o 7 recuperano rispettivamente gli 11, 27, 30, 33, 36, 41 o 43 valori originali e inizializzano gli altri ai valori di fabbrica. Uno stato vuoto della fase 3 lascia invariati i valori correnti. La fase dell'orbita, la posizione di riproduzione, il BPM dell'host e le rampe in corso sono transitori.
 
 La DLL VST2 scambia valori normalizzati e blocchi di stato con l'host. La versione VST3 usa il wrapper JUCE. La [suite di test](build.md) comprende un ripristino su una seconda istanza, una prova di automazione VST2 su Windows e la riproduzione di una curva VST3 nella DAW Ardour.

@@ -10,16 +10,18 @@ Con **Spatial Mode** puoi scegliere fra [3D binaurale, orbite 4D e 8D e Ambisoni
 
 Con **Solo L**, **Centro** e **Solo R** scegli dove sentire la voce. Puoi regolare anche le posizioni intermedie. L'ingranaggio **IT / EN** apre la [scelta della lingua dell'editor](docs/editor-preset.md).
 
-## Scarica Parallax 1.2.0 per Windows x64
+## Scarica Parallax 1.3.0 per Windows x64
 
-- [Equalizer APO e Voicemeeter Banana](https://github.com/ImHisako/Parallax-Pseudo-Stereo/releases/download/v1.2.0/Parallax-1.2.0-Voicemeeter-x64.zip) · DLL VST2, profili B1/B2 e guida per Discord.
-- [Pacchetto completo](https://github.com/ImHisako/Parallax-Pseudo-Stereo/releases/download/v1.2.0/Parallax-1.2.0-Windows-x64.zip) · Include anche VST3, Standalone e Parallax Mic.
+- [Equalizer APO e Voicemeeter Banana](https://github.com/ImHisako/Parallax-Pseudo-Stereo/releases/download/v1.3.0/Parallax-1.3.0-Voicemeeter-x64.zip) · DLL VST2, profili B1/B2 e guida per Discord.
+- [Pacchetto completo](https://github.com/ImHisako/Parallax-Pseudo-Stereo/releases/download/v1.3.0/Parallax-1.3.0-Windows-x64.zip) · Include anche VST3, Standalone e Parallax Mic.
 
-Estrai un solo archivio e apri `LEGGIMI.md`. I binari sono senza firma digitale. Il [driver sperimentale per laboratorio](https://github.com/ImHisako/Parallax-Pseudo-Stereo/releases/tag/driver-v0.8.1) è disponibile separatamente come pre-release senza firma.
+Estrai un solo archivio e apri `LEGGIMI.md`. I binari sono senza firma digitale. Il [driver sperimentale per laboratorio](https://github.com/ImHisako/Parallax-Pseudo-Stereo/releases/tag/driver-v0.8.2) è disponibile separatamente come pre-release senza firma.
 
-[Guida rapida](docs/inizia.md) · [Novità](CHANGELOG.md) · [Release e checksum SHA-256](https://github.com/ImHisako/Parallax-Pseudo-Stereo/releases/tag/v1.2.0)
+[Guida rapida](docs/inizia.md) · [Novità](CHANGELOG.md) · [Release e checksum SHA-256](https://github.com/ImHisako/Parallax-Pseudo-Stereo/releases/tag/v1.3.0)
 
 ## Guide e risorse
+
+[Scena 3D](docs/scena-3d.md) permette di posizionare la voce e tre copie in cuffia, modulare il movimento con il parlato e proteggere il segnale laterale in tre bande.
 
 - [Guida passo passo per Discord con Voicemeeter Banana e Equalizer APO](#voce-stereo-su-discord-con-voicemeeter-banana) · Usa la sola `Parallax.dll` per spostare la voce da destra a sinistra anche a editor chiusi.
 - [Parallax Mic, Bridge e Full Auto Pan per Discord](docs/microfono.md) · Puoi usare [VB-CABLE standard](https://vb-audio.com/Cable/) con **CABLE Input** come uscita di Parallax Mic e **CABLE Output** come ingresso di Discord. All’avvio l’app usa gli effetti integrati. Per regolarli dalla DLL VST2 sull’uscita scelta, seleziona **Bridge per Equalizer APO** a microfono fermo. Usa la DLL dello stesso pacchetto completo per avere anche Full Auto Pan, Pan Depth e Reverse.
@@ -45,7 +47,7 @@ Banana distribuisce la voce del microfono sui due canali di B1 e Parallax sposta
 
 ### 1. Prepara i file su Windows x64
 
-Installa [Voicemeeter Banana](https://vb-audio.com/Voicemeeter/banana.htm) ed [Equalizer APO](https://sourceforge.net/projects/equalizerapo/). Riavvia Windows dopo l’installazione. Scarica ed estrai il [pacchetto Voicemeeter](https://github.com/ImHisako/Parallax-Pseudo-Stereo/releases/download/v1.2.0/Parallax-1.2.0-Voicemeeter-x64.zip).
+Installa [Voicemeeter Banana](https://vb-audio.com/Voicemeeter/banana.htm) ed [Equalizer APO](https://sourceforge.net/projects/equalizerapo/). Riavvia Windows dopo l’installazione. Scarica ed estrai il [pacchetto Voicemeeter](https://github.com/ImHisako/Parallax-Pseudo-Stereo/releases/download/v1.3.0/Parallax-1.3.0-Voicemeeter-x64.zip).
 
 Chiudi gli editor e conserva una copia della vecchia DLL se presente. Copia questi due file nelle cartelle indicate per l’installazione standard. Se hai scaricato il pacchetto completo, trovi entrambi i file in `VST2`.
 

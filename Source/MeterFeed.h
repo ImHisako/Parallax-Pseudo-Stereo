@@ -63,6 +63,8 @@ namespace parallax
 
         std::atomic<float> widthFloor { 1 }, gainFloor { 1 }, sampleRate { 48000 };
         std::atomic<float> orbitTurns { 0 };
+        std::array<std::atomic<float>, 12> scenePosition {};
+        std::array<std::atomic<float>, 4> sceneDistance {};
 
     private:
         static void hold(std::atomic<float>& value, float v) noexcept
