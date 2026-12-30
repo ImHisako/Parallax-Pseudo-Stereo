@@ -54,6 +54,8 @@ Le [misure della fase 11](ottimizzazione.md) comprendono DFT di riferimento e pr
 
 ## Pubblicazione su GitHub
 
-Per una release aggiorna la versione del progetto in CMake, le note in `CHANGELOG.md` e i riferimenti nella documentazione. Il job Windows Release prepara i due ZIP e i checksum con [package.py](../.github/scripts/package.py). Gli archivi contengono i binari provati da CTest e le licenze. Il driver sperimentale, gli strumenti di misura e le build Debug restano negli artefatti di sviluppo.
+Per una release aggiorna la versione del progetto in CMake, le note in `CHANGELOG.md` e i riferimenti nella documentazione. Il job Windows Release prepara i due ZIP e i checksum con [package.py](../.github/scripts/package.py). Gli archivi contengono i binari provati da CTest e le licenze. Il driver sperimentale è separato dagli ZIP dell'applicazione. Le build Debug e gli strumenti di misura restano negli artefatti di sviluppo.
 
 Dopo il completamento positivo della build su `main`, pubblica un tag `vX.Y.Z` sullo stesso commit entro i 14 giorni di conservazione degli artefatti. Il [workflow di release](../.github/workflows/release.yml) controlla il commit, la versione e le somme SHA-256 prima di allegare gli ZIP alla release. La pubblicazione usa il pacchetto già testato senza ricompilare.
+
+Il tag separato `driver-vX.Y.Z` pubblica una **pre-release sperimentale** del [driver temporaneo](../Driver/README.md) per laboratorio. Il workflow recupera il pacchetto WaveRT della build riuscita su `main`, verifica che l'INF indichi versione `X.Y.Z.0` e servizio temporaneo, poi crea uno ZIP con licenze, guida e strumenti di gestione. Il checksum SHA-256 è allegato separatamente. La pre-release resta contrassegnata come `TEMPORARY-UNSIGNED`. L'installazione e la rimozione su hardware richiedono prove separate.

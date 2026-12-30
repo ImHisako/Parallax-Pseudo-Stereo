@@ -1,8 +1,27 @@
-# Parallax 1.1.0 · In sviluppo
+# Parallax 1.1.0
+
+## Download per Windows x64
+
+| Archivio | Quando sceglierlo |
+| --- | --- |
+| `Parallax-1.1.0-Voicemeeter-x64.zip` | Per Equalizer APO con Voicemeeter Banana. Include la DLL VST2, i profili B1 e B2 e la guida. |
+| `Parallax-1.1.0-Windows-x64.zip` | Per il pacchetto completo con VST2, VST3, Standalone e Parallax Mic. |
+
+Estrai un solo ZIP e apri `LEGGIMI.md`. Prima di aggiornare chiudi gli host e conserva una copia della DLL e dei profili personalizzati. I binari sono privi di firma digitale. Il driver sperimentale ha una pre-release separata ed è facoltativo per l'uso di Parallax.
+
+## Novità
 
 **Live / I/O** aggiunge Neural Stereo, Artifact Guard, Live Mode, quattro scene, comandi MIDI e OSC locali e sincronizzazione tramite cartella cloud. Reference Match acquisisce anche il bilanciamento stereo per banda. I bus 5.1 e 7.1.2 consentono il posizionamento su diffusori, con LFE opzionale.
 
 Il selettore **Spatial Mode** aggiunge il posizionamento binaurale 3D, le orbite 4D e 8D e l'ascolto Ambisonics con HRTF parametrica. Gli host che negoziano bus AmbiX del primo ordine possono anche codificare e decodificare quattro canali. Le sessioni della 1.0 e i preset XML precedenti si aprono in Stereo.
+
+Il selettore dei preset risponde subito. Un secondo clic su **Personalizzato** chiude il menu senza modificare i parametri o la cronologia.
+
+## Compatibilità
+
+La DLL per Equalizer APO usa due canali. Per le uscite multicanale serve una DAW compatibile. Il bed PCM 7.1.2 richiede un renderer esterno per il mastering Atmos. La sincronizzazione delle scene usa il client cloud dell'utente. Il modello neurale gira in locale ed è stato addestrato su descrittori sintetici.
+
+[Guida rapida](https://github.com/ImHisako/Parallax-Pseudo-Stereo/blob/v1.1.0/docs/inizia.md) · [Audio spaziale](https://github.com/ImHisako/Parallax-Pseudo-Stereo/blob/v1.1.0/docs/spaziale.md) · [Live e MIDI](https://github.com/ImHisako/Parallax-Pseudo-Stereo/blob/v1.1.0/docs/live.md)
 
 # Parallax 1.0.0
 

@@ -1,21 +1,19 @@
 # Parallax-Pseudo-Stereo
 
-Open **Live / I/O** for [Neural Stereo, transient protection, four scenes, MIDI, OSC and cloud folder sync](docs/live.md) (Italian guide). Your DAW can also request 5.1 output or a 7.1.2 bed for Dolby Atmos Renderer.
-
 [Italiano](README.md) · **English**
 
 **Parallax turns a mono microphone signal into pseudo-stereo in real time.** Listen on headphones or stream your voice live. You can adjust stereo width and movement during a call.
 
-**In development · 1.1.0** — The source includes [binaural 3D, 4D and 8D orbits, and Ambisonics](docs/spaziale.md) (Italian guide). Build the project and select **Spatial Mode** in the centre panel to try it on headphones. The 1.0.0 downloads below retain the original features.
+Use **Spatial Mode** for [binaural 3D, 4D and 8D orbits, and Ambisonics](docs/spaziale.md) (Italian guide). Open **Live / I/O** for [Neural Stereo, transient protection, four scenes, MIDI, OSC and cloud folder sync](docs/live.md) (Italian guide). Your DAW can also request 5.1 output or a 7.1.2 bed for Dolby Atmos Renderer.
 
-## Download Parallax 1.0.0 for Windows x64
+## Download Parallax 1.1.0 for Windows x64
 
-- [Equalizer APO and Voicemeeter Banana](https://github.com/ImHisako/Parallax-Pseudo-Stereo/releases/download/v1.0.0/Parallax-1.0.0-Voicemeeter-x64.zip) · Includes the VST2 DLL, B1/B2 profiles and a Discord setup guide.
-- [Full package](https://github.com/ImHisako/Parallax-Pseudo-Stereo/releases/download/v1.0.0/Parallax-1.0.0-Windows-x64.zip) · Also includes the VST3 plugin, the standalone app and Parallax Mic.
+- [Equalizer APO and Voicemeeter Banana](https://github.com/ImHisako/Parallax-Pseudo-Stereo/releases/download/v1.1.0/Parallax-1.1.0-Voicemeeter-x64.zip) · Includes the VST2 DLL, B1/B2 profiles and a Discord setup guide.
+- [Full package](https://github.com/ImHisako/Parallax-Pseudo-Stereo/releases/download/v1.1.0/Parallax-1.1.0-Windows-x64.zip) · Also includes the VST3 plugin, the standalone app and Parallax Mic.
 
-Extract one archive. The binaries are unsigned. Both packages exclude the experimental driver. The bundled `LEGGIMI.md` and the supporting guides linked below are in Italian. The full Discord walkthrough is available in English on this page.
+Extract one archive. The binaries are unsigned. The [experimental driver for lab testing](https://github.com/ImHisako/Parallax-Pseudo-Stereo/releases/tag/driver-v0.8.0) is available separately as an unsigned pre-release. The bundled `LEGGIMI.md` and the supporting guides linked below are in Italian. The full Discord walkthrough is available in English on this page.
 
-[Quick start](docs/inizia.md) · [Changelog](CHANGELOG.md) · [Release and SHA-256 checksums](https://github.com/ImHisako/Parallax-Pseudo-Stereo/releases/tag/v1.0.0)
+[Quick start](docs/inizia.md) · [Changelog](CHANGELOG.md) · [Release and SHA-256 checksums](https://github.com/ImHisako/Parallax-Pseudo-Stereo/releases/tag/v1.1.0)
 
 ## Guides and resources
 
@@ -43,7 +41,7 @@ Banana sends your voice to both channels of B1. Parallax then pans it between th
 
 ### 1. Prepare the files on Windows x64
 
-Install [Voicemeeter Banana](https://vb-audio.com/Voicemeeter/banana.htm) and [Equalizer APO](https://sourceforge.net/projects/equalizerapo/). Restart Windows after installation. Download and extract the [Voicemeeter package](https://github.com/ImHisako/Parallax-Pseudo-Stereo/releases/download/v1.0.0/Parallax-1.0.0-Voicemeeter-x64.zip).
+Install [Voicemeeter Banana](https://vb-audio.com/Voicemeeter/banana.htm) and [Equalizer APO](https://sourceforge.net/projects/equalizerapo/). Restart Windows after installation. Download and extract the [Voicemeeter package](https://github.com/ImHisako/Parallax-Pseudo-Stereo/releases/download/v1.1.0/Parallax-1.1.0-Voicemeeter-x64.zip).
 
 Close the editors and back up any existing Parallax DLL. For a standard installation, copy the two files to the folders below. If you downloaded the full package, both files are under `VST2`.
 

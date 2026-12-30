@@ -4,6 +4,8 @@ Il pacchetto **TEMPORARY-UNSIGNED** è riservato allo sviluppo. Il driver, il ca
 
 Parallax non modifica le impostazioni di avvio, Secure Boot, Integrità della memoria, i certificati o le regole di firma. Se Windows rifiuta il pacchetto, il programma riporta l'errore e si ferma. Una sessione di Parallax e la configurazione di avvio di Windows sono indipendenti.
 
+La pre-release 0.8.0 per Windows x64 contiene il driver WaveRT con versione INF `0.8.0.0`, gli strumenti di gestione e le licenze. La build ha verificato il pacchetto senza installarlo. Per l'app di controllo scarica il [pacchetto completo Parallax 1.1.0](https://github.com/ImHisako/Parallax-Pseudo-Stereo/releases/tag/v1.1.0). Per il percorso Equalizer APO con Voicemeeter B1 o B2 puoi usare direttamente la DLL senza il driver sperimentale.
+
 ## Come funziona la prova
 
 1. Estrai l'intero archivio del driver in una cartella locale dedicata. Usa l'app `Mic/ParallaxMic.exe` dell'archivio Windows Release della stessa build. Non eseguire il pacchetto di sviluppo sul PC di uso quotidiano.

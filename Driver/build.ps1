@@ -86,6 +86,7 @@ try {
     if ($probe.ExitCode -ne 0) { throw "Il programma di rimozione non riconosce ParallaxMic.inf" }
     Copy-Item -LiteralPath "$base\ParallaxRemoveMic.exe" -Destination $stage
     Copy-Item -LiteralPath "$base\LICENSE" -Destination "$stage\LICENSE-Microsoft.txt"
+    Copy-Item -LiteralPath "$PSScriptRoot\..\LICENSE" -Destination "$stage\LICENSE"
     Copy-Item -LiteralPath "$PSScriptRoot\README.md" -Destination $stage
     if ($Temporary) { & "$PSScriptRoot\temporary.ps1" -Base $base -Stage $stage }
     Write-Host '::notice title=Parallax Stereo Mic::Pacchetto WaveRT x64 verificato con InfVerif e Inf2Cat.'
