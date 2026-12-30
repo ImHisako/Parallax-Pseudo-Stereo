@@ -113,6 +113,6 @@ namespace parallax
 
     using State = juce::AudioProcessorValueTreeState;
     State::ParameterLayout makeLayout();
-    void saveState(State&, juce::MemoryBlock&);
+    void saveState(State&, juce::MemoryBlock&, const std::array<float, count>* pending = nullptr);
     bool restoreState(State&, const void*, int);
 }

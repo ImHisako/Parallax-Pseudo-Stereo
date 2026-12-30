@@ -21,8 +21,10 @@ bool ParallaxProcessor::isBusesLayoutSupported(const BusesLayout& layout) const
 
 void ParallaxProcessor::prepareToPlay(double sampleRate, int)
 {
-    applyOpeningProgram();
-    smoothing.prepare(sampleRate);
+    // setActive può arrivare fra programma e stato. Inizializza il DSP
+    // senza inviare all'host i valori provvisori del preset di fabbrica.
+    const int pending = openingProgram.load();
+    smoothing.prepare(sampleRate, pending >= 0 ? &bank.factory(pending) : nullptr);
     stereo.prepare(sampleRate);
     encoder.prepare(sampleRate);
     bandRatio.store(0, std::memory_order_relaxed);
@@ -209,9 +211,9 @@ void ParallaxProcessor::setCurrentProgram(int index)
     if (wrapperType == wrapperType_VST3 && ! started.load())
     {
         openingProgram.store(index);
-        // Anche setActive può precedere setState nella stessa chiamata
-        // di caricamento. Attendere il ritorno al loop del controller.
-        triggerAsyncUpdate();
+        // Il message loop può girare anche durante il caricamento. Pubblica
+        // il solo programma senza stato dopo l'avvio effettivo dell'audio.
+        startTimer(20);
         return;
     }
     openingProgram.store(-1);
@@ -220,6 +222,7 @@ void ParallaxProcessor::setCurrentProgram(int index)
 
 void ParallaxProcessor::applyOpeningProgram()
 {
+    stopTimer();
     if (int pending = openingProgram.load(); pending >= 0)
     {
         bank.apply(bank.factory(pending), false);
@@ -229,14 +232,23 @@ void ParallaxProcessor::applyOpeningProgram()
 
 void ParallaxProcessor::getStateInformation(juce::MemoryBlock& data)
 {
+    const int pending = openingProgram.load();
+    if (pending >= 0 && ! started.load())
+    {
+        parallax::saveState(parameters, data, &bank.factory(pending));
+        return;
+    }
     applyOpeningProgram();
     parallax::saveState(parameters, data);
 }
 
 void ParallaxProcessor::setStateInformation(const void* data, int bytes)
 {
+    stopTimer();
     if (parallax::restoreState(parameters, data, bytes))
         openingProgram.store(-1);
+    else if (openingProgram.load() >= 0)
+        startTimer(20);
 }
 
 juce::AudioProcessorEditor* ParallaxProcessor::createEditor()

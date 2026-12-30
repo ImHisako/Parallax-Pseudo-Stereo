@@ -15,9 +15,9 @@ namespace parallax
                 raw[i] = state.getRawParameterValue(definitions[i].id);
         }
 
-        void prepare(double sampleRate)
+        void prepare(double sampleRate, const std::array<float, count>* patch = nullptr)
         {
-            initial = nullptr;
+            initial = patch;
             updateTargets(0.0);
             for (auto& ramp : ramps)
                 ramp.reset(sampleRate, 0.020);

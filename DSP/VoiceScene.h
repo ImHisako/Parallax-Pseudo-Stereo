@@ -474,7 +474,11 @@ namespace parallax
                 obj.delay += std::clamp(targetDelay - obj.delay, -0.45f, 0.45f);
             if (p.semitones == 0 && obj.shifted == 0) return tap(obj.delay);
             obj.shifted += slew * (std::min(1.0f, 5 * std::abs(p.semitones)) - obj.shifted);
-            if (obj.shifted < 0.0001f && p.semitones == 0) return tap(obj.delay);
+            if (obj.shifted < 0.0001f && p.semitones == 0)
+            {
+                if (obj.shifted < 1.e-29f) obj.shifted = 0;
+                return tap(obj.delay);
+            }
             obj.grain += obj.drift;
             if (obj.grain >= 1) obj.grain -= 1;
             if (obj.grain < 0) obj.grain += 1;

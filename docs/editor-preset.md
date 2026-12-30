@@ -2,7 +2,9 @@
 
 ## Scena 3D
 
-Nella versione di sviluppo premi **Scena 3D** accanto a **Live / I/O**. Aprire e chiudere la mappa lascia invariato il suono. La [guida alla scena](scena-3d.md) spiega come trascinare la voce, creare tre copie indipendenti e attivare o disattivare il movimento controllato dalla voce.
+Premi **Scena 3D** accanto a **Live / I/O**. Aprire e chiudere la mappa lascia invariato il suono. La [guida alla scena](scena-3d.md) spiega come trascinare la voce, creare tre copie indipendenti e attivare o disattivare il movimento controllato dalla voce.
+
+Alla riapertura di una sessione VST3 il programma di fabbrica può precedere lo stato personalizzato. Durante l'attivazione Parallax legge il programma in sospeso senza notificare valori provvisori all'host. Un salvataggio prima del primo blocco include quei valori nella copia dello stato. Se arriva lo stato della sessione, le modifiche salvate hanno la precedenza.
 
 ## Posizione della voce
 

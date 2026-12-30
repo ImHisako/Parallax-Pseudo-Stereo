@@ -41,6 +41,9 @@ namespace parallax
             const float local = std::clamp((edge - 0.16f) * 1.5f, 0.0f, 1.0f);
             const float wanted = std::max(local, std::clamp((flux - 0.1f) * 1.4f, 0.0f, 1.0f));
             mask = std::max(wanted, mask + release * (wanted - mask));
+            // Una coda esponenziale su un segnale stazionario può restare
+            // subnormale indefinitamente negli host senza FTZ/DAZ.
+            if (mask < 1.e-29f) mask = 0;
             return mask;
         }
     };

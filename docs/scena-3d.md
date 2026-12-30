@@ -70,10 +70,16 @@ Con parametri stabili e misuratori inattivi il processore sceglie una volta per 
 
 | Scena completa, 20 istanze attive | Mediana | p99 | p99,9 | Fuori tempo |
 | --- | ---: | ---: | ---: | ---: |
-| Solo DSP Windows x64, GCC | 22,40 µs | 34,90 µs · 1,309% | 78,80 µs | 0 |
-| Processore JUCE Linux in WSL, Clang | 17,62 µs | 73,074 µs · 2,740% | 216,969 µs | 9 |
-| Ripetizione in WSL dopo i 16 test Release | 17,70 µs | 66,310 µs · 2,487% | 192,790 µs | 2 |
+| Solo DSP Windows x64, GCC, prova 1 | 16,70 µs | 36,80 µs · 1,380% | 98,30 µs | 1 |
+| Solo DSP Windows x64, GCC, prova 2 | 16,70 µs | 38,90 µs · 1,459% | 107,60 µs | 2 |
+| Solo DSP Windows x64, GCC, prova 3 | 16,70 µs | 41,30 µs · 1,549% | 130,70 µs | 5 |
+| Processore JUCE Linux in WSL, Clang | 17,70 µs | 57,993 µs · 2,175% | 184,229 µs | 4 |
+| Ripetizione in WSL dopo la correzione VST3 | 17,79 µs | 66,444 µs · 2,492% | 206,569 µs | 8 |
 
-Il tempo mediano è sceso da 26,8 a 22,4 µs sul DSP Windows e da 20,33 a 17,62 µs su JUCE in WSL. In WSL il p99 resta sopra il budget. La prova Windows con GCC e `PARALLAX_CORE_ONLY` esclude il processore JUCE e l'host. Nella stessa esecuzione, su 1.875 gruppi in bypass tre hanno superato la scadenza. I tempi includono le sospensioni del thread da parte del sistema. Il workflow Windows x64 pubblica separatamente il risultato del processore JUCE in Release nella sezione **Profilo JUCE scene** e nel file `Profile/scene.txt`. Il monitoraggio continuo in DAW richiede una verifica dal vivo.
+Il [job Windows x64 Release del commit 9514428](https://github.com/ImHisako/Parallax-Pseudo-Stereo/actions/runs/52855017612/job/163621937941) ha misurato il processore JUCE completo su AMD EPYC 9V74 prima delle ultime correzioni agli inviluppi e al ripristino dello stato. Il p99 della scena è stato 39,90 µs (1,496%) e il p99,9 è stato 51,90 µs. Il gruppo di venti istanze più lento ha richiesto 969,60 µs. Nessun gruppo fuori tempo. Si tratta di una misura offline su runner condiviso.
+
+Il DSP azzera a 10⁻²⁹ le code dell'inviluppo dei transienti e della dissolvenza di intonazione. Questo evita il costo dei valori subnormali anche senza la protezione del processore JUCE. Sul DSP Windows la mediana è scesa da 26,8 a 22,4 µs con le prime ottimizzazioni e a 16,7 µs con la correzione degli inviluppi. La prova con GCC e `PARALLAX_CORE_ONLY` esclude il processore JUCE e l'host. In WSL il p99 resta sopra il budget.
+
+I tempi includono le sospensioni del thread da parte del sistema. Il workflow Windows x64 pubblica separatamente il risultato del processore JUCE in Release nella sezione **Profilo JUCE scene** e nel file `Profile/scene.txt`. Il monitoraggio continuo in DAW richiede una verifica dal vivo. Nella prova di confronto su 960.000 coppie di campioni della scena, le versioni scalare e SSE2 hanno prodotto audio identico bit per bit al riferimento precedente alle ottimizzazioni.
 
 Con le funzioni nuove disattivate, il confronto numerico con la versione 1.2.0 (`846b0fb`) ha prodotto 384.000 coppie L/R identiche bit per bit su Windows con GCC, sia in SSE2 sia in scalare. La prova comprende ingresso mono e stereo, variazioni di Character, Auto, Neural Stereo, Artifact Guard, reset e bypass a 44,1, 48, 96 e 192 kHz.

@@ -6,6 +6,7 @@
 - Scegli fra sei traiettorie e controlla il movimento con volume, tono, brillantezza e ritmo del parlato. Movimento vocale e Voice Object Engine hanno interruttori indipendenti.
 - Regola il ritardo, l'intonazione, il livello e l'orbita di ogni copia. La protezione adattiva limita il segnale laterale in tre bande.
 - I nuovi controlli partono spenti. Le sessioni e i preset precedenti mantengono le impostazioni. Il percorso diretto resta a zero campioni di latenza.
+- Alla riapertura di una sessione VST3 il caricamento del programma di fabbrica attende lo stato personalizzato prima di notificare i parametri all'host.
 - Il motore elabora insieme le catene all-pass e le bande di protezione su x64. Riutilizza i coefficienti delle copie ferme e seleziona il percorso della scena a inizio blocco quando i parametri sono stabili.
 
 ## Download Windows x64

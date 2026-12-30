@@ -8,11 +8,11 @@
 #include "Presets/Bank.h"
 #include <limits>
 
-class ParallaxProcessor final : public juce::AudioProcessor, private juce::AsyncUpdater
+class ParallaxProcessor final : public juce::AudioProcessor, private juce::Timer
 {
 public:
     ParallaxProcessor();
-    ~ParallaxProcessor() override { cancelPendingUpdate(); }
+    ~ParallaxProcessor() override { stopTimer(); }
 
     const juce::String getName() const override { return JucePlugin_Name; }
     bool acceptsMidi() const override { return false; }
@@ -62,7 +62,11 @@ public:
 
 private:
     void applyOpeningProgram();
-    void handleAsyncUpdate() override { applyOpeningProgram(); }
+    void timerCallback() override
+    {
+        if (started.load() || openingProgram.load() < 0)
+            applyOpeningProgram();
+    }
     std::atomic<int> openingProgram { -1 };
     std::atomic<bool> started { false };
     void render(juce::AudioBuffer<float>&, bool bypassed);

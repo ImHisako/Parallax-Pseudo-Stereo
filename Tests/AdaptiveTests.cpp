@@ -21,6 +21,20 @@ namespace
 
     void analysis()
     {
+        // Il ramo DSP senza JUCE può lavorare con FTZ disattivato. Dopo
+        // un attacco il guadagno residuo deve azzerarsi anche su un tono.
+        const p::AnalysisSettings settings { 48000 };
+        p::AttackEnvelope env;
+        const float rise = settings.follow(settings.fastMs);
+        const float average = settings.follow(settings.slowMs);
+        const float release = settings.follow(settings.releaseMs);
+        require(env.update(0.1f, rise, average, release) > 0.5f, "Attacco assente");
+        for (int i = 0; i < 144000; ++i)
+        {
+            env.update(0.1f, rise, average, release);
+            require(env.mask == 0 || std::isnormal(env.mask), "Inviluppo subnormale");
+        }
+        require(env.mask == 0, "Coda residua dell'inviluppo");
         p::Analysis analyser;
         analyser.prepare({ 48000 });
         for (int i = 0; i < 511; ++i)

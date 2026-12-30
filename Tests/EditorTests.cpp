@@ -137,9 +137,18 @@ namespace
             reopened.setCurrentProgram(4);
             require(reopened.getCurrentProgram() == 4 && close(reopened.bank.capture()[p::width], 100),
                     "Valori di fabbrica inviati prima dello stato VST3");
+            if (! alreadyActive)
+            {
+                reopened.prepareToPlay(48000, 128);
+                juce::MemoryBlock provisional;
+                reopened.getStateInformation(provisional);
+                require(close(reopened.bank.capture()[p::width], 100), "Notifica del preset al setActive VST3");
+                ParallaxProcessor snapshot;
+                snapshot.setStateInformation(provisional.getData(), int(provisional.getSize()));
+                require(close(snapshot.bank.capture()[p::width], 145), "Programma iniziale non serializzato");
+            }
             if (session)
                 reopened.setStateInformation(state.getData(), int(state.getSize()));
-            if (! alreadyActive) reopened.prepareToPlay(48000, 128);
             juce::MidiBuffer midi;
             juce::AudioBuffer<float> block(2, 128);
             block.clear();

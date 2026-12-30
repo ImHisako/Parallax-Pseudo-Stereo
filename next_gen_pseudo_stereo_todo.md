@@ -426,7 +426,8 @@ Su Windows Release la prova di 128 aperture e selezioni, partendo da Personalizz
 - [x] Rendere il movimento controllato dalla voce attivabile e disattivabile anche con Voce 3D e copie spente. Verificate risposta a tono e brillantezza, uscita laterale e cessazione della modulazione.
 - [x] Integrare la protezione adattiva in tre bande. Verificati attenuazione del Side e limiti di picco sui campioni.
 - [x] Ottimizzare il decorrelatore SSE2 con alternativa scalare e misurare la scena completa con 20 istanze. Confrontati 384.000 campioni stereo con la 1.2.0 a scena spenta.
-- [ ] Portare la scena completa entro il 2% al p99 per istanza e verificare l'assenza di blocchi fuori tempo con 20 istanze del plugin Windows x64.
+- [x] Portare la scena completa entro il 2% al p99 per istanza e verificare l'assenza di blocchi fuori tempo con 20 istanze del processore JUCE Windows x64. Nel [job Release su AMD EPYC 9V74](https://github.com/ImHisako/Parallax-Pseudo-Stereo/actions/runs/52855017612/job/163621937941) il p99 è 1,496% e tutti i 22.500 gruppi rientrano nella scadenza.
+- [ ] Ripetere la misura del plugin su Windows x64 con il Ryzen 5 3600X di riferimento in DAW. Il solo DSP nativo è entro il budget nelle tre prove, con alcuni gruppi fuori tempo. JUCE in WSL supera il 2% al p99.
 - [ ] Provare in DAW e in cuffia con microfono dal vivo la posizione, le copie e le transizioni del movimento vocale, anche a editor chiuso.
 - [ ] Verificare su DAW e diffusori fisici il bed nel Dolby Atmos Renderer. Oggetti, metadati e master Atmos richiedono strumenti esterni.
 - [ ] Provare con un controller MIDI fisico e una cartella cloud replicata fra due computer.

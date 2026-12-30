@@ -43,9 +43,12 @@ namespace parallax
         return layout;
     }
 
-    void saveState(State& state, juce::MemoryBlock& destination)
+    void saveState(State& state, juce::MemoryBlock& destination, const std::array<float, count>* pending)
     {
         auto tree = state.copyState();
+        if (pending != nullptr)
+            for (size_t i = 0; i < definitions.size(); ++i)
+                tree.getChildWithProperty("id", definitions[i].id).setProperty("value", (*pending)[i], nullptr);
         tree.setProperty("version", schemaVersion, nullptr);
         auto xml = tree.createXml();
         juce::AudioProcessor::copyXmlToBinary(*xml, destination);
