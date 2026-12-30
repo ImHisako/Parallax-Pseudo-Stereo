@@ -1,0 +1,176 @@
+<!doctype html>
+<html lang="it">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Parallax · Moodboard sonora</title>
+<style>
+  * { box-sizing: border-box }
+  body { margin: 0; background: #f5f3ec; color: #172521; font: 16px/1.5 "Segoe UI", sans-serif }
+  main { width: min(1190px, 91%); margin: 0 auto; padding: 28px 0 }
+  header, footer, .caption, .mode { display: flex; align-items: center; justify-content: space-between; gap: 12px }
+  header { border-bottom: 1px solid; padding-bottom: 17px }
+  strong { display: flex; align-items: center; gap: 10px; font-size: 24px; letter-spacing: -1px }
+  .label { font: 600 12px/1.4 Consolas, monospace; letter-spacing: .1em; text-transform: uppercase }
+  .intro { display: flex; align-items: center; justify-content: space-between; gap: 22px; margin: 32px 0 }
+  h1, h2, p { margin: 0 }
+  h1 { font: 400 clamp(44px, 6vw, 82px)/1.02 Georgia, serif; letter-spacing: -.055em }
+  .intro p { max-width: 425px; color: #41514a }
+  .studies { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: clamp(18px, 2.5vw, 38px) }
+  article { display: flex; flex-direction: column }
+  canvas { display: block; width: 100%; aspect-ratio: 1.42; background: var(--ink) }
+  .caption { margin-top: 20px; color: var(--ink) }
+  h2 { font-size: clamp(23px, 2.2vw, 32px); line-height: 1.2; letter-spacing: -.045em; margin: 8px 0 }
+  article p { color: #41514a; flex: 1; margin-bottom: 18px; font-size: 15px }
+  .mode { border: 1px solid var(--ink); padding: 3px; gap: 4px; border-radius: 6px }
+  button { cursor: pointer; border: 0; flex: 1; background: transparent; padding: 8px 4px;
+    color: var(--ink); font: 600 14px "Segoe UI", sans-serif; border-radius: 3px }
+  button[aria-pressed=true] { background: var(--ink); color: white }
+  button[aria-pressed=false]:hover { background: #0001 }
+  button:focus-visible, a:focus-visible { outline: 3px solid #1856dc; outline-offset: 3px }
+  audio { width: 100%; margin-top: 9px; height: 42px }
+  nav { display: flex; gap: 16px; flex-wrap: wrap; margin-top: 10px; font-size: 13px }
+  a { color: var(--ink); text-underline-offset: .25em }
+  footer { margin-top: 30px; border-top: 1px solid #afb7b0; padding-top: 16px; color: #41514a; font-size: 13px }
+  footer div { display: flex; gap: 4px }
+  i { width: 23px; height: 23px; background: var(--color) }
+  @media (max-width: 870px) {
+    main { max-width: 560px }
+    .intro, footer { flex-direction: column; align-items: start; gap: 12px }
+    .studies { grid-template-columns: 1fr; gap: 44px }
+    header .label { text-align: right; font-size: 10px }
+  }
+</style>
+<main>
+  <header>
+    <strong>
+      <svg width="37" height="32" viewBox="0 0 37 32" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true">
+        <ellipse cx="12" cy="16" rx="9" ry="14"/><ellipse cx="19" cy="16" rx="9" ry="14"/><ellipse cx="26" cy="16" rx="9" ry="14"/>
+      </svg>
+      Parallax
+    </strong>
+    <span class="label">Moodboard sonora &nbsp; / &nbsp; 1.0</span>
+  </header>
+  <div class="intro">
+    <h1>Studi di spazio</h1>
+    <p>Ascolta in cuffia. Passa da mono a stereo durante la riproduzione e segui la voce, il pizzico delle corde e il movimento del pad.</p>
+  </div>
+  <div class="studies">
+    <article style="--ink:#104c49">
+      <canvas width="1000" height="704" data-light="#91f2d3" role="img" aria-label="Anelli color menta disposti attorno a un asse centrale"></canvas>
+      <div class="caption label"><span>01 / Voce</span><span>6,5 s</span></div>
+      <h2>Centro fermo</h2>
+      <p>Segui le consonanti di «last train passed». La voce resta vicina anche quando le vocali si allargano.</p>
+      <audio controls preload="auto" src="audio/voce-stereo.wav" aria-label="Voce stereo"></audio>
+      <audio controls preload="auto" src="audio/voce-mono.wav" aria-label="Voce mono"></audio>
+      <nav aria-label="Scarica la voce">
+        <a download href="audio/voce-mono.wav">WAV mono</a><a download href="audio/voce-stereo.wav">WAV stereo</a><a download href="audio/voce-stereo.mp3">MP3 stereo</a>
+      </nav>
+    </article>
+    <article style="--ink:#7c321c">
+      <canvas width="1000" height="704" data-light="#ffbd79" role="img" aria-label="Fili color rame si aprono a ventaglio da un punto comune"></canvas>
+      <div class="caption label"><span>02 / Chitarra acustica</span><span>8 s</span></div>
+      <h2>Attacco e risonanza</h2>
+      <p>Confronta il pizzico delle prime note con la coda dell’accordo. Cerca spazio ai lati senza sentire un secondo colpo.</p>
+      <audio controls preload="auto" src="audio/chitarra-stereo.wav" aria-label="Chitarra stereo"></audio>
+      <audio controls preload="auto" src="audio/chitarra-mono.wav" aria-label="Chitarra mono"></audio>
+      <nav aria-label="Scarica la chitarra">
+        <a download href="audio/chitarra-mono.wav">WAV mono</a><a download href="audio/chitarra-stereo.wav">WAV stereo</a><a download href="audio/chitarra-stereo.mp3">MP3 stereo</a>
+      </nav>
+    </article>
+    <article style="--ink:#393574">
+      <canvas width="1000" height="704" data-light="#c2b5ff" role="img" aria-label="Onde lilla sovrapposte attraversano il campo da sinistra a destra"></canvas>
+      <div class="caption label"><span>03 / Synth pad</span><span>9 s</span></div>
+      <h2>Movimento lento</h2>
+      <p>Ascolta come la parte più luminosa dell’accordo cambia lato. Usa la nota bassa come punto di riferimento.</p>
+      <audio controls preload="auto" src="audio/pad-stereo.wav" aria-label="Synth pad stereo"></audio>
+      <audio controls preload="auto" src="audio/pad-mono.wav" aria-label="Synth pad mono"></audio>
+      <nav aria-label="Scarica il pad">
+        <a download href="audio/pad-mono.wav">WAV mono</a><a download href="audio/pad-stereo.wav">WAV stereo</a><a download href="audio/pad-stereo.mp3">MP3 stereo</a>
+      </nav>
+    </article>
+  </div>
+  <footer>
+    <p>Studi preparati offline da sorgenti originali generate con Sound. Il plugin è ancora in progettazione.<br>
+      Nei WAV a 48 kHz e 16 bit la media dei canali stereo restituisce il file mono.</p>
+    <div aria-label="Palette di colori">
+      <i style="--color:#104c49"></i><i style="--color:#91f2d3"></i>
+      <i style="--color:#7c321c"></i><i style="--color:#ffbd79"></i>
+      <i style="--color:#393574"></i><i style="--color:#c2b5ff"></i>
+    </div>
+  </footer>
+</main>
+<script>
+  // Tre studi grafici astratti. Le curve illustrano il gesto sonoro.
+  document.querySelectorAll('canvas').forEach((canvas, index) => {
+    const ctx = canvas.getContext('2d')
+    const light = canvas.dataset.light
+    const ink = getComputedStyle(canvas).backgroundColor
+    const bg = ctx.createLinearGradient(180, 0, 730, 704)
+    bg.addColorStop(0, ink)
+    bg.addColorStop(1, '#10131d')
+    ctx.fillStyle = bg
+    ctx.fillRect(0, 0, 1000, 704)
+    ctx.lineWidth = 2
+    ctx.strokeStyle = light
+    for (let i = 0; i <= 88; i++) {
+      const t = i / 88
+      ctx.globalAlpha = .44 + .48 * Math.sin(Math.PI * t)
+      ctx.beginPath()
+      if (index === 0) {
+        ctx.ellipse(500, 352, 31 + 220*t, 280 - 40*t, (t-.5)*Math.PI*1.65, 0, 2*Math.PI)
+      } else if (index === 1) {
+        ctx.moveTo(-20, 550 - 280*t)
+        ctx.bezierCurveTo(282, 544 - 492*t, 315, 490 + 460*t, 1020, 75 + 480*t)
+      } else {
+        for (let x = 0; x <= 1000; x += 3) {
+          const y = 345 + (t-.5)*235 + 148*Math.sin(x*.0066 + t*4) + 35*Math.cos(x*.012 + t)
+          ctx.lineTo(x, y)
+        }
+      }
+      ctx.stroke()
+    }
+    ctx.globalAlpha = 1
+    ctx.fillStyle = '#fff6dc'
+    ctx.beginPath()
+    const [x,y] = [[500,352],[310,431],[747,138]][index]
+    ctx.arc(x, y, 14, 0, Math.PI*2)
+    ctx.fill()
+  })
+
+  const players = document.querySelectorAll('audio')
+  for (const player of players) {
+    player.addEventListener('play', () => {
+      for (const other of players) if (other !== player) other.pause()
+    })
+  }
+  document.querySelectorAll('article').forEach(study => {
+    const [stereo, mono] = study.querySelectorAll('audio')
+    const mode = document.createElement('div')
+    mode.className = 'mode'
+    mode.setAttribute('role', 'group')
+    mode.setAttribute('aria-label', study.querySelector('h2').textContent)
+    stereo.before(mode)
+    mono.hidden = true
+    for (const target of [mono, stereo]) {
+      const button = document.createElement('button')
+      button.textContent = target === mono ? 'Mono' : 'Stereo'
+      button.setAttribute('aria-pressed', String(!target.hidden))
+      button.onclick = () => {
+        if (!target.hidden) return
+        const source = target === mono ? stereo : mono
+        const playing = !source.paused
+        source.pause()
+        source.hidden = true
+        target.hidden = false
+        target.currentTime = source.ended ? 0 : source.currentTime
+        target.volume = source.volume
+        target.muted = source.muted
+        target.playbackRate = source.playbackRate
+        for (const option of mode.children) option.setAttribute('aria-pressed', String(option === button))
+        if (playing) target.play().catch(() => { /* Ripresa manuale tramite i controlli nativi. */ })
+      }
+      mode.append(button)
+    }
+  })
+</script>
+</html>

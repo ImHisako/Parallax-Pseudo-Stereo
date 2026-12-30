@@ -1,0 +1,200 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="1715" viewBox="0 0 1200 1715" role="img" aria-labelledby="titolo descrizione" lang="it">
+  <title id="titolo">Parallax · Architettura del segnale</title>
+  <desc id="descrizione">Il segnale diretto alimenta il mixer e il bypass. Il ramo laterale gestisce due bande, transienti, decorrelazione, movimento, passa-alto e larghezza. Dopo il mix, un guadagno comune e un limiter proteggono L e R. La correlazione misurata prima del monitoraggio regola la larghezza dei campioni successivi.</desc>
+  <defs>
+    <marker id="audio" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto" markerUnits="userSpaceOnUse"><path d="M0 0L8 4 0 8Z" fill="#11645c"/></marker>
+    <marker id="control" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto" markerUnits="userSpaceOnUse"><path d="M0 0L8 4 0 8Z" fill="#a24420"/></marker>
+    <style>
+      text { font-family: "Segoe UI", Arial, sans-serif; fill:#152f31 }
+      .small { font: bold 16px Consolas, monospace; letter-spacing: 1.3px }
+      .label { font-size: 22px; font-weight: 650 }
+      .note { font-size: 17px; fill: #37504f }
+      .line, .ctl { fill: none; stroke-width: 2.8; stroke-linejoin: round; marker-end: url(#audio) }
+      .line { stroke: #11645c }
+      .ctl { stroke: #a24420; stroke-dasharray: 8 6; marker-end: url(#control) }
+      .path { fill:#fff; stroke:#62958e; stroke-width:1.6 }
+      .detector { fill:#fff1df; stroke:#bb6238; stroke-width:1.6 }
+      .dark { fill:#104c49 }
+      .darktext { fill:#fff }
+      .muted { fill:#d6f6ed }
+      .tap { fill:#524283 }
+      .code { font: bold 16px Consolas, monospace; fill:white }
+      .orange { fill:#963d19 }
+      .teal { fill:#11645c }
+    </style>
+  </defs>
+  <rect width="1200" height="1715" fill="#f7f6f1"/>
+  <g stroke="#104c49" stroke-width="2.4" fill="none">
+    <ellipse cx="57" cy="47" rx="10" ry="15"/><ellipse cx="65" cy="47" rx="10" ry="15"/><ellipse cx="73" cy="47" rx="10" ry="15"/>
+  </g>
+  <text x="100" y="53" font-size="24" font-weight="700">Parallax</text>
+  <text x="1155" y="52" text-anchor="end" class="small">FASE 02  /  ARCHITETTURA</text>
+  <path d="M45 77H1155" stroke="#90a6a0"/>
+  <text x="45" y="130" font-size="38" font-weight="650">Dal microfono all’uscita stereo</text>
+  <path class="line" d="M665 120h40"/><text x="717" y="126" class="note">Audio</text>
+  <path class="ctl" d="M802 120h40"/><text x="854" y="126" class="note">Controllo</text>
+  <rect class="tap" x="966" y="106" width="40" height="28" rx="7"/><text class="code" x="986" y="126" text-anchor="middle">P0</text>
+  <text x="1018" y="126" class="note">Misurazione</text>
+  <g transform="translate(410 180)">
+    <rect class="dark" width="380" height="78" rx="12"/>
+    <text class="label darktext" x="19" y="32">Ingresso</text>
+    <text class="note muted" x="19" y="58">1 → 2  ·  2 → 2 per doppio mono</text>
+    <rect class="tap" x="323" y="10" width="44" height="27" rx="7"/>
+    <text class="code" x="345" y="29" text-anchor="middle">P0</text>
+  </g>
+  <path class="line" d="M600 258v38"/>
+  <g transform="translate(410 298)">
+    <rect class="path" width="380" height="78" rx="12"/>
+    <text class="label" x="19" y="32">Divisione in bande</text>
+    <text class="note" x="19" y="58">LR4 a 1,8 kHz  ·  solo per il Side</text>
+  </g>
+  <path class="line" d="M600 376v38"/>
+  <g transform="translate(410 416)">
+    <rect class="path" width="380" height="78" rx="12"/>
+    <text class="label" x="19" y="32">Separazione per banda</text>
+    <text class="note" x="19" y="58">Attacco T e residuo H  ·  uscita u</text>
+  </g>
+  <path class="line" d="M600 494v38"/>
+  <g transform="translate(410 534)">
+    <rect class="path" width="380" height="78" rx="12"/>
+    <text class="label" x="19" y="32">Decorrelazione</text>
+    <text class="note" x="19" y="58">Due cascate all-pass per banda</text>
+  </g>
+  <path class="line" d="M600 612v38"/>
+  <g transform="translate(410 652)">
+    <rect class="path" width="380" height="78" rx="12"/>
+    <text class="label" x="19" y="32">Movimento spaziale</text>
+    <text class="note" x="19" y="58">D + p × u  ·  somma delle bande</text>
+  </g>
+  <path class="line" d="M600 730v38"/>
+  <g transform="translate(410 770)">
+    <rect class="path" width="380" height="78" rx="12"/>
+    <text class="label" x="19" y="32">Bass Mono</text>
+    <text class="note" x="19" y="58">Passa-alto sul Side  ·  uscita S₀</text>
+    <rect class="tap" x="323" y="10" width="44" height="27" rx="7"/>
+    <text class="code" x="345" y="29" text-anchor="middle">P2</text>
+  </g>
+  <path class="line" d="M600 848v38"/>
+  <g transform="translate(410 888)">
+    <rect class="path" width="380" height="78" rx="12"/>
+    <text class="label" x="19" y="32">Width e Mono Safe</text>
+    <text class="note" x="19" y="58">s = w × c × S₀</text>
+  </g>
+  <path class="line" d="M600 966v38"/>
+  <g transform="translate(410 1006)">
+    <rect class="path" width="380" height="78" rx="12"/>
+    <text class="label" x="19" y="32">Mixer dry/wet</text>
+    <text class="note" x="19" y="58">B + (d, −d)  ·  d = m × s</text>
+    <rect class="tap" x="323" y="10" width="44" height="27" rx="7"/>
+    <text class="code" x="345" y="29" text-anchor="middle">P3</text>
+  </g>
+  <path class="line" d="M600 1084v38"/>
+  <g transform="translate(410 1124)">
+    <rect class="path" width="380" height="78" rx="12"/>
+    <text class="label" x="19" y="32">Output Gain</text>
+    <text class="note" x="19" y="58">Guadagno G comune ai due canali</text>
+  </g>
+  <path class="line" d="M600 1202v38"/>
+  <g transform="translate(410 1242)">
+    <rect class="path" width="380" height="78" rx="12"/>
+    <text class="label" x="19" y="32">Protezione di picco</text>
+    <text class="note" x="19" y="58">Prima il Side, poi il limiter L/R</text>
+    <rect class="tap" x="323" y="10" width="44" height="27" rx="7"/>
+    <text class="code" x="345" y="29" text-anchor="middle">P4</text>
+  </g>
+  <path class="line" d="M600 1320v38"/>
+  <g transform="translate(410 1360)">
+    <rect class="dark" width="380" height="78" rx="12"/>
+    <text class="label darktext" x="19" y="32">Stereo elaborato</text>
+    <text class="note muted" x="19" y="58">Y  ·  prima del monitoraggio</text>
+    <rect class="tap" x="323" y="10" width="44" height="27" rx="7"/>
+    <text class="code" x="345" y="29" text-anchor="middle">P5</text>
+  </g>
+  <path class="line" d="M600 1438v38"/>
+  <g transform="translate(410 1478)">
+    <rect class="path" width="380" height="78" rx="12"/>
+    <text class="label" x="19" y="32">Ascolto mono</text>
+    <text class="note" x="19" y="58">Se attivo, media L/R su entrambi i lati</text>
+  </g>
+  <path class="line" d="M600 1556v38"/>
+  <g transform="translate(410 1596)">
+    <rect class="dark" width="380" height="78" rx="12"/>
+    <text class="label darktext" x="19" y="32">Bypass e uscita</text>
+    <text class="note muted" x="19" y="58">Dissolvenza verso B  ·  uscita L/R</text>
+    <rect class="tap" x="323" y="10" width="44" height="27" rx="7"/>
+    <text class="code" x="345" y="29" text-anchor="middle">P6</text>
+  </g>
+  <g transform="translate(45 298)">
+    <rect class="detector" width="290" height="78" rx="12"/>
+    <text class="label" x="19" y="32">Analisi FFT</text>
+    <text class="note" x="19" y="58">512 campioni  ·  passo 128</text>
+  </g>
+  <g transform="translate(45 416)">
+    <rect class="detector" width="290" height="78" rx="12"/>
+    <text class="label" x="19" y="32">Transienti</text>
+    <text class="note" x="19" y="58">Inviluppi e flusso spettrale</text>
+    <rect class="tap" x="233" y="10" width="44" height="27" rx="7"/>
+    <text class="code" x="255" y="29" text-anchor="middle">P1</text>
+  </g>
+  <g transform="translate(45 652)">
+    <rect class="detector" width="290" height="78" rx="12"/>
+    <text class="label" x="19" y="32">LFO per banda</text>
+    <text class="note" x="19" y="58">Rate libero o sincronizzato</text>
+  </g>
+  <g transform="translate(45 1124)">
+    <rect class="detector" width="290" height="78" rx="12"/>
+    <text class="label" x="19" y="32">Correlazione L/R</text>
+    <text class="note" x="19" y="58">50 ms  ·  passo di 5 ms</text>
+  </g>
+  <g transform="translate(865 298)">
+    <rect class="path" width="290" height="78" rx="12"/>
+    <text class="label" x="19" y="32">Dry · coppia B</text>
+    <text class="note" x="19" y="58">Percorso diretto senza filtro</text>
+  </g>
+  <path class="line" d="M600 277H190V296"/>
+  <circle cx="600" cy="277" r="5" fill="#11645c"/>
+  <text x="615" y="285" class="small teal">x</text>
+  <path class="line" d="M790 219H1010V296"/>
+  <text x="817" y="208" class="note teal">Canali diretti</text>
+  <path class="ctl" d="M150 376V414"/>
+  <path class="line" d="M410 337H373V395H287V414"/>
+  <text x="341" y="325" class="small teal">bande</text>
+  <path class="ctl" d="M335 455H408"/>
+  <text x="358" y="443" class="small orange">a</text>
+  <path class="line" d="M600 514H830V691H792"/>
+  <circle cx="600" cy="514" r="5" fill="#11645c"/>
+  <text x="812" y="560" class="small teal">u</text>
+  <text x="615" y="635" class="small teal">D</text>
+  <path class="ctl" d="M335 691H408"/>
+  <text x="361" y="680" class="small orange">p</text>
+  <path class="line" d="M1010 376V436H1120V1635H792"/>
+  <path class="line" d="M1120 1045H792"/>
+  <circle cx="1120" cy="1045" r="5" fill="#11645c"/>
+  <text x="818" y="1034" class="small teal">B</text>
+  <text x="816" y="1622" class="small teal">B</text>
+  <path class="ctl" d="M410 1399H190V1204"/>
+  <path class="ctl" d="M190 1124V927H408"/>
+  <text x="212" y="914" class="small orange">c da n + 1</text>
+  <text x="204" y="1379" class="small orange">Y</text>
+  <text x="45" y="180" class="small orange">ANALISI</text>
+  <text x="45" y="205" class="note">Osserva il segnale già ricevuto.</text>
+  <text x="45" y="230" class="note">Il centro procede senza attese.</text>
+  <text x="45" y="792" class="small orange">MOVIMENTO</text>
+  <text x="45" y="819" class="note">Con Motion a zero resta</text>
+  <text x="45" y="843" class="note">la larghezza statica.</text>
+  <text x="45" y="1493" class="small orange">MONITORAGGIO</text>
+  <text x="45" y="1521" class="note">Il controllo legge P5 anche</text>
+  <text x="45" y="1545" class="note">durante l’ascolto mono.</text>
+  <text x="866" y="590" class="small teal">RAMO WET</text>
+  <text x="866" y="617" class="note">La differenza tra le due</text>
+  <text x="866" y="641" class="note">cascate genera il Side.</text>
+  <text x="866" y="801" class="small teal">PROTEZIONE</text>
+  <text x="866" y="828" class="note">I bassi del microfono</text>
+  <text x="866" y="852" class="note">restano nel centro.</text>
+  <text x="866" y="1233" class="small teal">PICCHI</text>
+  <text x="866" y="1260" class="note">Un solo guadagno</text>
+  <text x="866" y="1284" class="note">del limiter per L e R.</text>
+  <text x="866" y="1492" class="small teal">BYPASS</text>
+  <text x="866" y="1519" class="note">Il segnale diretto evita</text>
+  <text x="866" y="1543" class="note">guadagno e limiter.</text>
+</svg>

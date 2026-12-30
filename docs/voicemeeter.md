@@ -6,7 +6,9 @@ Voicemeeter rimane in esecuzione per acquisire il microfono. Equalizer APO appli
 
 ## 1. Scegli un bus per la voce
 
-In [Voicemeeter Banana](https://vb-audio.com/Voicemeeter/banana.htm) scegli le cuffie come dispositivo hardware A1. Nella prima striscia di ingresso fisico seleziona il Razer, centra il pan e attiva **B1** oppure **B2**. Verifica sui misuratori che la voce sia presente su L e R. Se arriva da un solo lato, usa Mono sulla striscia del microfono per centrarla. Lascia il bus di uscita in modalità normale, stereo.
+Per usare [Voicemeeter Banana](https://vb-audio.com/Voicemeeter/banana.htm) solo per la voce, lascia vuota la selezione **Hardware Out → A1** in alto a destra. Se è già assegnata, usa **Remove Device Selection**. Le versioni recenti di Banana usano il [clock interno](https://voicemeeter.com/voicemeeter-updates-february-2024/) e Windows può continuare a inviare l’audio del PC direttamente alle cuffie.
+
+Nella prima colonna **Stereo Input 1** seleziona **Microphone (Razer Seiren V2 Pro)**. Prova WDM e, se il nome resta rosso, riseleziona il Razer nella sezione MME e usa **Menu → Restart Audio Engine**. Centra il pan e attiva **Mono** e il solo pulsante **B1** oppure **B2** fra le destinazioni. Sul master del bus scelto lascia **Normal mode**, con **Mono** e **Mute** spenti. Parlando devono muoversi gli indicatori della prima colonna e del bus.
 
 Riserva il bus scelto alla voce. Disattiva il suo pulsante sulle altre strisce, soprattutto su quella da cui ascolti Discord. Per evitare il ritorno in cuffia puoi spegnere A1 sulla sola striscia del Razer. Per interrompere la trasmissione spegni il pulsante B1 o B2 sul microfono, oppure usa Mute in Discord.
 
@@ -32,6 +34,8 @@ I profili iniziano a destra, raggiungono sinistra dopo due secondi e tornano a d
 
 Puoi modificare la configurazione dal filtro VST e salvarla in Equalizer APO. Per riutilizzare le impostazioni su un altro bus, il menu **Voicemeeter → Copia filtro per Out B1 / B2** copia negli appunti il testo completo del filtro. Incollalo in un file di configurazione dedicato al posto del blocco precedente. Il comando non modifica il sistema o il bus attivo. I nomi personalizzati dei dispositivi richiedono di aggiornare la riga Device.
 
-In Discord seleziona lo stesso **Voicemeeter Out B1** o **Voicemeeter Out B2** come ingresso e le cuffie come uscita. Verifica in una chiamata concordata con ascolto stereo che il pan prosegua a editor chiusi. Escludi il filtro per confrontare la voce centrata. I misuratori di Voicemeeter sono a monte del filtro e possono restare simmetrici. Gli editor e il motore audio di Equalizer APO usano istanze distinte.
+Sul client Discord che trasmette, apri **Impostazioni utente → Voce e video**. Seleziona lo stesso **Voicemeeter Out B1** o **Voicemeeter Out B2** come ingresso e le cuffie come uscita. Nelle impostazioni vocali avanzate **disattiva Bypass System Audio Input Processing** per evitare che Discord salti gli effetti di Equalizer APO. Per la prova disattiva anche Krisp, cancellazione dell’eco e controllo automatico del guadagno, se disponibili. Esci e rientra in chiamata.
 
-Il test automatico esegue la DLL con lo stato dei profili in un host VST2 di prova. Restano da verificare la compatibilità dell'APO con il driver installato, la latenza effettiva e la conservazione dei due canali da parte del client Discord.
+Verifica che il client supporti la trasmissione della voce in stereo. Parla per almeno otto secondi a editor chiusi e verifica il movimento in cuffia dal lato ricevente. Se usi un secondo account, silenzia il suo microfono e lascia attivo l’ascolto. Escludi il filtro per confrontare la voce centrata. I misuratori di Voicemeeter sono a monte del filtro e possono restare simmetrici. Gli editor e il motore audio di Equalizer APO usano istanze distinte.
+
+Il test automatico esegue la DLL con entrambi i profili in un host VST2 di prova. In diretta è stato misurato il pan su B1 a 48 kHz e confermato il movimento in chiamata con un client Discord abilitato allo stereo. Restano da verificare B2 in diretta e la latenza dell’intero percorso.
