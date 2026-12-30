@@ -18,5 +18,7 @@ namespace parallax
         std::array<float, 8> curve { 0, 0.71f, 1, 0.71f, 0, -0.71f, -1, -0.71f };
         float autoMode = 0, referenceMatch = 0, referencePower = 0.031622777f;
         float fullAutoPan = 0, panDepth = 1, panReverse = 0;
+        float spatial = 0, orbit = 0, vertical = 0, ambisonic = 0;
+        float azimuthDeg = 35, elevationDeg = 0;
     };
 }

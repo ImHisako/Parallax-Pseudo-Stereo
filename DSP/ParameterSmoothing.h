@@ -58,6 +58,13 @@ namespace parallax
             ramps[fullAutoPan].setTargetValue(read(fullAutoPan));
             ramps[panDepth].setTargetValue(read(panDepth) * 0.01f);
             ramps[panReverse].setTargetValue(read(panReverse));
+            const auto mode = int(read(spatialMode));
+            ramps[spatialMode].setTargetValue(mode != 0 ? 1.0f : 0.0f);
+            ramps[orbit].setTargetValue(mode == 2 || mode == 3 ? 1.0f : 0.0f);
+            ramps[vertical].setTargetValue(mode == 3 ? 1.0f : 0.0f);
+            ramps[ambisonic].setTargetValue(mode == 4 ? 1.0f : 0.0f);
+            ramps[azimuth].setTargetValue(read(azimuth));
+            ramps[elevation].setTargetValue(read(elevation));
             const auto reference = read(referenceDb);
             if (reference != lastReferenceDb)
             {
@@ -96,6 +103,12 @@ namespace parallax
             c.fullAutoPan = step(fullAutoPan);
             c.panDepth = step(panDepth);
             c.panReverse = step(panReverse);
+            c.spatial = step(spatialMode);
+            c.orbit = step(orbit);
+            c.vertical = step(vertical);
+            c.ambisonic = step(ambisonic);
+            c.azimuthDeg = step(azimuth);
+            c.elevationDeg = step(elevation);
             c.oneShot = shot;
             c.trigger = restart;
             for (size_t i = 0; i < c.curve.size(); ++i)
@@ -111,7 +124,8 @@ namespace parallax
         const std::array<float, count>* initial = nullptr;
         float step(int index) noexcept { return ramps[static_cast<size_t>(index)].getNextValue(); }
         std::array<std::atomic<float>*, count> raw {};
-        std::array<juce::SmoothedValue<float>, count + 3> ramps;
+        enum { orbit = count + 3, vertical, ambisonic, numRamps };
+        std::array<juce::SmoothedValue<float>, numRamps> ramps;
         Wave selectedWave = Wave::sine;
         float lastGainDb = -1000, lastReferenceDb = -1000;
         bool shot = false, restart = false;

@@ -1,5 +1,6 @@
 #include "GUI/PluginEditor.h"
 #include "Source/PluginProcessor.h"
+#include <chrono>
 #include <iostream>
 #include <stdexcept>
 
@@ -54,13 +55,16 @@ namespace
             for (int k = 0; k < p::count; ++k)
                 require(close(saved[k], snapshot[k]), p::definitions[k].id);
             const auto copy = saved;
-            auto v1 = juce::parseXML(xml);
-            v1->setAttribute("version", 1);
-            for (auto k : { p::fullAutoPan, p::panDepth, p::panReverse })
-                v1->removeAttribute(p::definitions[k].id);
-            saved[p::fullAutoPan] = 1;
-            require(p::Bank::decode(v1->toString(), saved) && saved == copy, "Preset v1 non migrato");
-            for (auto invalid : { xml.replace("width=", "missing="), xml.replace("version=\"2\"", "version=\"9\""),
+            for (int version : { 1, 2 })
+            {
+                auto legacy = juce::parseXML(xml);
+                legacy->setAttribute("version", version);
+                for (int k = version == 1 ? p::fullAutoPan : p::spatialMode; k < p::count; ++k)
+                    legacy->removeAttribute(p::definitions[k].id);
+                saved[p::spatialMode] = 4;
+                require(p::Bank::decode(legacy->toString(), saved) && saved == copy, "Preset non migrato");
+            }
+            for (auto invalid : { xml.replace("width=", "missing="), xml.replace("version=\"3\"", "version=\"9\""),
                                   xml.replace("width=\"", "width=\"nan"), xml.replace("width=\"", "width=\"999") })
                 require(! p::Bank::decode(invalid, saved) && saved == copy, "Preset non valido accettato");
         }
@@ -191,6 +195,47 @@ namespace
         require(feed->drain([](auto) {}) == 0, "Acquisizione grafica a editor chiuso");
     }
 
+    void quickPresets()
+    {
+        ParallaxProcessor instance;
+        auto patch = instance.bank.capture();
+        patch[p::spatialMode] = 3;
+        patch[p::width] = 127;
+        instance.bank.apply(patch, false);
+        ParallaxEditor editor(instance);
+        auto* browser = dynamic_cast<juce::ComboBox*>(editor.findChildWithID("presets"));
+        auto* list = editor.findChildWithID("presetList");
+        require(browser && list && browser->getSelectedId() == 0, "Stato Personalizzato");
+        browser->showPopup();
+        require(list->isVisible() && list->keyPressed(juce::KeyPress(juce::KeyPress::escapeKey))
+                && ! list->isVisible() && instance.bank.current() < 0, "Annullamento del menu");
+
+        // Nessuna attesa o iterazione del message loop fra apertura e scelta.
+        std::array<double, 128> times {};
+        using Clock = std::chrono::steady_clock;
+        for (size_t n = 0; n < times.size(); ++n)
+        {
+            const int index = 7 - int(n % p::Bank::programs);
+            auto* row = dynamic_cast<juce::TextButton*>(list->findChildWithID("preset" + juce::String(index)));
+            require(row && row->getButtonText() == instance.getProgramName(index), "Voce del menu");
+            const auto start = Clock::now();
+            browser->showPopup();
+            row->onClick();
+            times[n] = std::chrono::duration<double, std::micro>(Clock::now() - start).count();
+            require(! list->isVisible() && browser->getSelectedId() == index + 1
+                    && instance.bank.current() == index, "Richiamo ritardato del preset");
+        }
+        std::sort(times.begin(), times.end());
+        std::cout << "PRESET_OK changes=" << times.size() << " median_us=" << times[64]
+                  << " p99_us=" << times[126] << '\n';
+        browser->showPopup();
+        require(list->keyPressed(juce::KeyPress(juce::KeyPress::downKey))
+                && list->keyPressed(juce::KeyPress(juce::KeyPress::returnKey))
+                && instance.bank.current() == 1, "Scelta da tastiera");
+        require(editor.keyPressed(juce::KeyPress('Z', juce::ModifierKeys::commandModifier, 'Z'))
+                && instance.bank.current() == 0, "Annullamento del preset in un unico gesto");
+    }
+
     void userInterface(const juce::File& destination)
     {
         ParallaxProcessor instance;
@@ -246,6 +291,16 @@ namespace
 
         auto* meters = dynamic_cast<ParallaxMeters*>(get("meters"));
         require(meters != nullptr, "Misuratori assenti");
+        auto* space = dynamic_cast<juce::ComboBox*>(get("spatialMode"));
+        require(space && space->getNumItems() == 5, "Selettore Spatial Mode");
+        space->setSelectedItemIndex(3, juce::sendNotificationSync);
+        auto spatial = instance.bank.capture();
+        require(spatial[p::spatialMode] == 3, "Selettore 8D");
+        spatial[p::azimuth] = -115;
+        spatial[p::elevation] = 42;
+        p::Patch saved;
+        require(p::Bank::decode(p::Bank::encode(spatial), saved) && saved == spatial, "Preset 8D");
+        click("undo");
         auto signal = instance.bank.capture();
         signal[p::monoCheck] = 1;
         instance.bank.apply(signal, false);
@@ -300,6 +355,18 @@ namespace
                         "Anteprima non salvata");
             }
         }
+        ParallaxProcessor scene;
+        scene.bank.apply(spatial, false);
+        ParallaxEditor orbit(scene);
+        require(orbit.findChildWithID("azimuth")->isVisible() && orbit.findChildWithID("elevation")->isVisible()
+                && ! orbit.findChildWithID("motion")->isVisible()
+                && ! orbit.findChildWithID("fullAutoPan")->isEnabled(), "Pannello 8D");
+        const auto image = orbit.createComponentSnapshot(orbit.getLocalBounds());
+        juce::FileOutputStream stream(destination.getChildFile("Parallax-8D.png"));
+        stream.setPosition(0);
+        stream.truncate();
+        require(stream.openedOk() && juce::PNGImageFormat().writeImageToStream(image, stream),
+                "Anteprima 8D non salvata");
         #if JUCE_LINUX
         editor.setVisible(false);
         editor.removeFromDesktop();
@@ -318,6 +385,7 @@ int main(int argc, char** argv)
         assist();
         hostRestoreOrder();
         bankAndAudio();
+        quickPresets();
         userInterface(juce::File(argv[1]));
     }
     catch (const std::exception& e)

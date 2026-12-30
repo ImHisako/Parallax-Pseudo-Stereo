@@ -104,7 +104,7 @@ namespace parallax
     juce::String Bank::encode(const Patch& values)
     {
         juce::XmlElement xml("ParallaxPreset");
-        xml.setAttribute("version", 2);
+        xml.setAttribute("version", 3);
         for (size_t i = 0; i < values.size(); ++i)
             xml.setAttribute(definitions[i].id, juce::String(values[i], 2));
         return xml.toString();
@@ -117,13 +117,14 @@ namespace parallax
         const auto xml = juce::parseXML(text);
         if (! xml || ! xml->hasTagName("ParallaxPreset")) return false;
         const auto version = xml->getStringAttribute("version");
-        if (version == "1")
+        if (version == "1" || version == "2")
         {
-            if (xml->getNumAttributes() != 1 + fullAutoPan) return false;
-            for (int i = fullAutoPan; i < count; ++i)
+            const int expected = version == "1" ? fullAutoPan : spatialMode;
+            if (xml->getNumAttributes() != 1 + expected) return false;
+            for (int i = expected; i < count; ++i)
                 xml->setAttribute(definitions[i].id, double(definitions[i].initial));
         }
-        else if (version != "2") return false;
+        else if (version != "3") return false;
         return parseValues(*xml, result, false);
     }
 }

@@ -135,6 +135,9 @@ jobs:
           grep -E 'tests passed' build/tests.log | while IFS= read -r line; do
             echo "::notice title=CTest::$line"
           done
+          preset=$(grep '^PRESET_OK ' build/Testing/Temporary/LastTest.log)
+          echo "::notice title=Selezione preset::$preset"
+          echo "    $preset" >> "$GITHUB_STEP_SUMMARY"
           bridge_tests=(microphone_routing microphone_bridge realtime)
           if [[ "$RUNNER_OS" == Windows ]]; then
             bridge_tests+=(microphone_ui bridge_vst2 voicemeeter_vst2)
@@ -208,6 +211,22 @@ jobs:
           done < "$report"
           echo '### Profilo JUCE' >> "$GITHUB_STEP_SUMMARY"
           sed 's/^/    /' "$report" >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Profili spaziali Windows x64 con venti istanze JUCE
+        if: runner.os == 'Windows' && matrix.config == 'Release'
+        run: |
+          dir="build/stage/$CONFIG/Profile"
+          for mode in 8d ambisonics; do
+            report="$dir/$mode.txt"
+            "$dir/ParallaxProfile.exe" "--$mode" 2>&1 | tee "$report"
+            result=$(grep '^active tracks=20 ' "$report")
+            echo "::notice title=Profilo $mode::$result"
+            echo "### Profilo JUCE $mode" >> "$GITHUB_STEP_SUMMARY"
+            sed 's/^/    /' "$report" >> "$GITHUB_STEP_SUMMARY"
+            if [[ "$result" != *"target_2pct=yes"* ]]; then
+              echo "::warning title=CPU $mode::p99 oltre il 2% sul runner Windows"
+            fi
+          done
 
       - name: Verifica preset, automazione VST3 e riapertura della sessione in Ardour
         if: runner.os == 'Linux'

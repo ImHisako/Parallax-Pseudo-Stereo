@@ -28,9 +28,26 @@ namespace parallax
         uint64_t frames = 0, transforms = 0;
     };
 
-    struct BandAnalysis
+    struct AttackEnvelope
     {
-        float fast = 0, slow = 0, mask = 0, transient = 0, sustained = 0;
+        float fast = 0, slow = 0, mask = 0;
+
+        float update(float x, float rise, float average, float release, float flux = 0) noexcept
+        {
+            const float amplitude = std::abs(x);
+            fast += rise * (amplitude - fast);
+            slow += average * (amplitude - slow);
+            const float edge = fast > 1.e-5f ? (fast - slow) / (fast + 1.e-9f) : 0.0f;
+            const float local = std::clamp((edge - 0.16f) * 1.5f, 0.0f, 1.0f);
+            const float wanted = std::max(local, std::clamp((flux - 0.1f) * 1.4f, 0.0f, 1.0f));
+            mask = std::max(wanted, mask + release * (wanted - mask));
+            return mask;
+        }
+    };
+
+    struct BandAnalysis : AttackEnvelope
+    {
+        float transient = 0, sustained = 0;
         float midPower = 0, sidePower = 0, need = 1;
     };
 
@@ -176,6 +193,7 @@ namespace parallax
             midSplit.prepare(s);
             sideSplit.prepare(s);
             bands = {};
+            spatial = {};
             fast = s.follow(s.fastMs);
             slow = s.follow(s.slowMs);
             release = s.follow(s.releaseMs);
@@ -185,10 +203,26 @@ namespace parallax
         void reset() noexcept
         {
             fft.reset();
+            spatial = {};
+            resetBands();
+        }
+
+        void resetBands() noexcept
+        {
             midSplit.reset();
             sideSplit.reset();
             bands = {};
         }
+
+        // La sorgente puntiforme viene elaborata a banda intera. Durante
+        // la dissolvenza il ramo stereo alimenta già la finestra FFT.
+        float spatialAttack(float mid, bool spatialOnly, bool automatic) noexcept
+        {
+            if (spatialOnly) fft.push(mid, automatic);
+            return spatial.update(mid, fast, slow, release);
+        }
+
+        void resetSpatial() noexcept { spatial = {}; }
 
         std::array<float, 2> process(float mid, float originalSide, float preserve,
                                      bool needSpectrum = true) noexcept
@@ -200,15 +234,7 @@ namespace parallax
             for (size_t b = 0; b < 2; ++b)
             {
                 auto& band = bands[b];
-                const float amplitude = std::abs(body[b]);
-                band.fast += fast * (amplitude - band.fast);
-                band.slow += slow * (amplitude - band.slow);
-                const float edge = band.fast > 1.e-5f
-                    ? (band.fast - band.slow) / (band.fast + 1.e-9f) : 0.0f;
-                const float local = std::clamp((edge - 0.16f) * 1.5f, 0.0f, 1.0f);
-                const float flux = std::clamp((spectrum.flux[b] - 0.1f) * 1.4f, 0.0f, 1.0f);
-                const float wanted = std::max(local, flux);
-                band.mask = std::max(wanted, band.mask + release * (wanted - band.mask));
+                band.update(body[b], fast, slow, release, spectrum.flux[b]);
                 band.transient = body[b] * band.mask;
                 band.sustained = body[b] - band.transient;
 
@@ -234,6 +260,7 @@ namespace parallax
         SpectrumAnalyser fft;
         Crossover midSplit, sideSplit;
         std::array<BandAnalysis, 2> bands {};
+        AttackEnvelope spatial;
         float fast = 0, slow = 0, release = 0, adaptation = 0;
     };
 }

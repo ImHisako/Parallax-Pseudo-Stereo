@@ -14,6 +14,7 @@
 #include <iostream>
 #include <memory>
 #include <stdexcept>
+#include <string_view>
 #include <vector>
 
 namespace
@@ -26,8 +27,9 @@ namespace
     class Track
     {
     public:
-        void prepare()
+        void prepare(int mode)
         {
+            spatial = mode != 0;
            #if defined(PARALLAX_CORE_ONLY)
             processor.prepare(rate);
             c.width = 1.45f;
@@ -39,11 +41,15 @@ namespace
             c.transientPreserve = 0.42f;
             c.lowMotion = 0.18f;
             c.humanize = 0.32f;
+            c.spatial = spatial ? 1 : 0;
+            c.orbit = c.vertical = mode == 3 ? 1 : 0;
+            c.ambisonic = mode == 4 ? 1 : 0;
            #else
             processor.setCurrentProgram(4);
+            processor.parameters.getParameter("spatialMode")->setValueNotifyingHost(mode * 0.25f);
             processor.setRateAndBufferSizeDetails(rate, frames);
             processor.prepareToPlay(rate, frames);
-            if (processor.getLatencySamples() != 0 || processor.getCurrentProgram() != 4)
+            if (processor.getLatencySamples() != 0 || (! spatial && processor.getCurrentProgram() != 4))
                 throw std::runtime_error("Configurazione del profilo errata");
            #endif
         }
@@ -79,19 +85,25 @@ namespace
             const auto* left = audio.getReadPointer(0);
             const auto* right = audio.getReadPointer(1);
            #endif
-            double sidePower = 0;
+            double sidePower = 0, midPower = 0, inputPower = 0;
             for (int i = 0; i < frames; ++i)
             {
                 const auto l = left[i], r = right[i];
                 if (! std::isfinite(l) || ! std::isfinite(r) || std::abs(l) > 1 || std::abs(r) > 1
-                    || std::abs(0.5f * (l + r) - src[i]) > 1.e-6f || (bypass && (l != src[i] || r != src[i])))
+                    || (! spatial && std::abs(0.5f * (l + r) - src[i]) > 1.e-6f)
+                    || (bypass && (l != src[i] || r != src[i])))
                     throw std::runtime_error("Uscita audio fuori tolleranza durante il profilo");
                 sidePower += (l - r) * (l - r);
+                midPower += 0.25 * (l + r) * (l + r);
+                inputPower += src[i] * src[i];
             }
+            if (spatial && std::abs(10 * std::log10(midPower / inputPower)) > 0.5)
+                throw std::runtime_error("Somma mono fuori tolleranza durante il profilo");
             return sidePower;
         }
 
     private:
+        bool spatial = false;
        #if defined(PARALLAX_CORE_ONLY)
         parallax::PseudoStereo processor;
         parallax::Controls c;
@@ -108,14 +120,14 @@ namespace
         return std::chrono::duration<double, std::micro>(d).count();
     }
 
-    void profile(int tracks, bool bypass)
+    void profile(int tracks, bool bypass, int mode)
     {
         const int seconds = bypass ? 5 : 60;
         const int warmup = (bypass ? 1 : 10) * blocksPerSecond;
         const int cycles = seconds * blocksPerSecond;
         auto instances = std::make_unique<Track[]>(size_t(tracks));
         for (int k = 0; k < tracks; ++k)
-            instances[k].prepare();
+            instances[k].prepare(mode);
 
         // Un secondo di toni e rumore ripetibile, preparato fuori dalla misura.
         std::vector<Block> signal(blocksPerSecond);
@@ -172,7 +184,7 @@ namespace
     }
 }
 
-int main()
+int main(int argc, char** argv)
 {
     try
     {
@@ -183,10 +195,13 @@ int main()
         std::cout << "JUCE " << juce::SystemStats::getCpuModel().toStdString() << " / "
                   << juce::SystemStats::getOperatingSystemName().toStdString();
        #endif
-        std::cout << " / 48000 Hz / 128 samples / Synth Pad / editor closed / offline\n";
-        profile(1, false);
-        profile(20, false);
-        profile(20, true);
+        const std::string_view option = argc > 1 ? argv[1] : "";
+        const int mode = option == "--8d" ? 3 : option == "--ambisonics" ? 4 : 0;
+        if (argc > 2 || (argc > 1 && mode == 0)) throw std::runtime_error("ParallaxProfile [--8d|--ambisonics]");
+        std::cout << " / 48000 Hz / 128 samples / Synth Pad " << option << " / editor closed / offline\n";
+        profile(1, false, mode);
+        profile(20, false, mode);
+        profile(20, true, mode);
     }
     catch (const std::exception& e)
     {

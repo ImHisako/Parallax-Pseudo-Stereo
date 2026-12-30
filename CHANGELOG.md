@@ -1,3 +1,7 @@
+# Parallax 1.1.0 · In sviluppo
+
+Il selettore **Spatial Mode** aggiunge il posizionamento binaurale 3D, le orbite 4D e 8D e l'ascolto Ambisonics con HRTF parametrica. Gli host che negoziano bus AmbiX del primo ordine possono anche codificare e decodificare quattro canali. Le sessioni della 1.0 e i preset XML precedenti si aprono in Stereo.
+
 # Parallax 1.0.0
 
 Prima release per **Windows x64**. Parallax trasforma un ingresso mono in pseudo-stereo in tempo reale. Con **Full Auto Pan** la voce può spostarsi completamente da un lato all’altro anche a editor chiuso.

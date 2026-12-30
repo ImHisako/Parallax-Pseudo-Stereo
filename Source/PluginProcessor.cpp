@@ -11,8 +11,10 @@ ParallaxProcessor::ParallaxProcessor()
 bool ParallaxProcessor::isBusesLayoutSupported(const BusesLayout& layout) const
 {
     const auto& input = layout.getMainInputChannelSet();
-    return (input == juce::AudioChannelSet::mono() || input == juce::AudioChannelSet::stereo())
-        && layout.getMainOutputChannelSet() == juce::AudioChannelSet::stereo();
+    const auto& output = layout.getMainOutputChannelSet();
+    const bool source = input == juce::AudioChannelSet::mono() || input == juce::AudioChannelSet::stereo();
+    return (source && (output == juce::AudioChannelSet::stereo() || output.getAmbisonicOrder() == 1))
+        || (input.getAmbisonicOrder() == 1 && output == juce::AudioChannelSet::stereo());
 }
 
 void ParallaxProcessor::prepareToPlay(double sampleRate, int)
@@ -20,6 +22,7 @@ void ParallaxProcessor::prepareToPlay(double sampleRate, int)
     applyOpeningProgram();
     smoothing.prepare(sampleRate);
     stereo.prepare(sampleRate);
+    encoder.prepare(sampleRate);
     feed->sampleRate.store(float(sampleRate), std::memory_order_release);
     meter.store(-2.0f, std::memory_order_relaxed);
     inputPowerRatio.store(-1.0f, std::memory_order_relaxed);
@@ -28,6 +31,7 @@ void ParallaxProcessor::prepareToPlay(double sampleRate, int)
 void ParallaxProcessor::reset()
 {
     stereo.reset();
+    encoder.reset();
     meter.store(-2.0f, std::memory_order_relaxed);
     inputPowerRatio.store(-1.0f, std::memory_order_relaxed);
 }
@@ -46,7 +50,8 @@ void ParallaxProcessor::render(juce::AudioBuffer<float>& buffer, bool bypassed)
 {
     juce::ScopedNoDenormals noDenormals;
     const int frames = buffer.getNumSamples();
-    if (frames == 0 || buffer.getNumChannels() < 2)
+    const int inputs = getTotalNumInputChannels(), outputs = getTotalNumOutputChannels();
+    if (frames == 0 || buffer.getNumChannels() < std::max(inputs, outputs))
         return;
 
     // Durante il primo giro del message loop si può ricevere un programma
@@ -63,15 +68,50 @@ void ParallaxProcessor::render(juce::AudioBuffer<float>& buffer, bool bypassed)
 
     auto* left = buffer.getWritePointer(0);
     auto* right = buffer.getWritePointer(1);
-    const auto* inputRight = getTotalNumInputChannels() == 1 ? left : right;
+    const auto* inputRight = inputs == 1 ? left : right;
     const bool collect = feed->beginBlock();
     const bool moving = smoothing.isMoving();
     const auto fixed = moving ? parallax::Controls {} : smoothing.next();
+    if (outputs == 4)
+    {
+        auto* z = buffer.getWritePointer(2);
+        auto* x = buffer.getWritePointer(3);
+        for (int i = 0; i < frames; ++i)
+        {
+            const auto mid = 0.5f * (parallax::spatialInput(left[i]) + parallax::spatialInput(inputRight[i]));
+            const auto field = encoder.process(mid, moving ? smoothing.next() : fixed, bypassed);
+            left[i] = field.w;
+            right[i] = field.y;
+            z[i] = field.z;
+            x[i] = field.x;
+            if (collect)
+            {
+                // Anteprima stereo dei meter, mai inviata al bus AmbiX.
+                const parallax::Stereo preview { field.w + field.y * 0.5f, field.w - field.y * 0.5f };
+                feed->push(preview, preview, 1, 1);
+            }
+        }
+        if (collect)
+        {
+            feed->orbitTurns.store(encoder.turns(), std::memory_order_relaxed);
+            feed->publish();
+        }
+        return;
+    }
+    const auto* z = inputs == 4 ? buffer.getReadPointer(2) : nullptr;
+    const auto* x = inputs == 4 ? buffer.getReadPointer(3) : nullptr;
     // Il percorso comune con editor chiuso e valori fissi non attraversa
     // gli aggiornamenti di tutte le rampe e dei meter ad ogni campione.
     const auto processSample = [&](int i, const parallax::Controls& c)
     {
-        const auto output = stereo.process({ left[i], inputRight[i] }, c, bypassed);
+        // Leggere tutti i canali ACN prima di sovrascrivere W e Y in-place.
+        const auto output = [&]
+        {
+            if (inputs != 4) return stereo.process({ left[i], inputRight[i] }, c, bypassed);
+            const parallax::Ambisonic field { left[i], right[i], z[i], x[i] };
+            const float w = parallax::spatialInput(field.w);
+            return stereo.process({ w, w }, c, bypassed, &field);
+        }();
         left[i] = output.left;
         right[i] = output.right;
         return output;
@@ -89,7 +129,11 @@ void ParallaxProcessor::render(juce::AudioBuffer<float>& buffer, bool bypassed)
             if (collect) feed->push(stereo.stereoScene(), output, stereo.sideFactor(), stereo.limiterGain());
         }
     }
-    if (collect) feed->publish();
+    if (collect)
+    {
+        feed->orbitTurns.store(stereo.spatialTurns(), std::memory_order_relaxed);
+        feed->publish();
+    }
     inputPowerRatio.store(stereo.referenceRatio(), std::memory_order_relaxed);
     const auto reading = stereo.correlation();
     meter.store(reading.valid ? reading.value : -2.0f, std::memory_order_relaxed);

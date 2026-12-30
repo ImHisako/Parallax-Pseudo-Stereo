@@ -3,7 +3,7 @@ if(POLICY CMP0135)
     cmake_policy(SET CMP0135 NEW)
 endif()
 
-project(Parallax VERSION 1.0.0 LANGUAGES C CXX)
+project(Parallax VERSION 1.1.0 LANGUAGES C CXX)
 
 include(CTest)
 include(FetchContent)
@@ -41,6 +41,7 @@ target_sources(Parallax PRIVATE
     Presets/Bank.cpp
     Presets/Bank.h
     GUI/EditSession.h
+    GUI/PresetBox.h
     GUI/DrawPad.h
     GUI/Theme.h
     Source/Parameters.cpp
@@ -52,6 +53,8 @@ target_sources(Parallax PRIVATE
     DSP/WidthAssistant.h
     DSP/Correlation.h
     DSP/Motion.h
+    DSP/SideHighPass.h
+    DSP/Spatial.h
     DSP/PseudoStereo.h
     Source/PluginProcessor.cpp
     Source/PluginProcessor.h

@@ -92,6 +92,7 @@ def test_parameters(handle, effect, call):
              b"Human", b"OneShot", b"Trigger", b"LowMov", b"HighMov", b"MonoChk"]
     names.extend(f"Curve{i}".encode() for i in range(1, 9))
     names.extend([b"Auto", b"Match", b"RefSM", b"FullPan", b"PanDpth", b"Reverse"])
+    names.extend([b"Spatial", b"Azimuth", b"Elev"])
     assert effect.flags & 32 and effect.params == len(names)
     for i, expected in enumerate(names):
         name = c.create_string_buffer(8)

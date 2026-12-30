@@ -62,6 +62,7 @@ namespace parallax
         }
 
         std::atomic<float> widthFloor { 1 }, gainFloor { 1 }, sampleRate { 48000 };
+        std::atomic<float> orbitTurns { 0 };
 
     private:
         static void hold(std::atomic<float>& value, float v) noexcept

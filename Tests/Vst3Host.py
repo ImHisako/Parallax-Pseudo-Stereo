@@ -63,7 +63,15 @@ def verify(bundle):
     sweep = render(restored, signal, 48000, 127, True)
     for channel in sweep:
         assert np.count_nonzero(channel == 0) > 1000, "Estremo del pan non raggiunto"
-    print("VST3_HOST_OK host=Pedalboard rates=3 state=ok latency=0 full_pan=ok")
+    param(restored, "full_auto_pan").raw_value = 0.0
+    for mode in (0.25, 0.5, 0.75, 1.0):
+        param(restored, "spatial_mode").raw_value = mode
+        scene = restored.process(dual.copy(), sample_rate=48000, buffer_size=127, reset=True)
+        assert restored.reported_latency_samples == 0 and np.isfinite(scene).all()
+        assert np.max(np.abs(scene[0] - scene[1])) > 0.001
+        ratio = np.mean(scene.mean(axis=0)**2) / np.mean(x**2)
+        assert abs(10 * np.log10(ratio)) <= 0.5
+    print("VST3_HOST_OK host=Pedalboard rates=3 state=ok latency=0 full_pan=ok spatial=ok")
 
 
 if __name__ == "__main__":

@@ -211,6 +211,8 @@ namespace
                 if (k % 15 == 0) instance.setCurrentProgram(k / 15);
                 if (k % 15 == 4)
                     instance.parameters.getParameter("fullAutoPan")->setValueNotifyingHost(1.0f);
+                if (k % 15 == 6)
+                    instance.parameters.getParameter("spatialMode")->setValueNotifyingHost(0.25f * (1 + k / 15 % 4));
                 for (int n : { 0, 1, 17, 128, 257, 1024 })
                 {
                     juce::AudioBuffer<float> audio(2, n);
@@ -230,6 +232,34 @@ namespace
         }
         instance.setPlayHead(nullptr);
     }
+
+    void ambisonicBuses()
+    {
+        ParallaxProcessor plugin;
+        const auto foa = juce::AudioChannelSet::ambisonic(1);
+        const auto pair = juce::AudioChannelSet::stereo();
+        for (bool encode : { true, false })
+        {
+            auto layout = plugin.getBusesLayout();
+            layout.inputBuses.set(0, encode ? pair : foa);
+            layout.outputBuses.set(0, encode ? foa : pair);
+            require(plugin.setBusesLayout(layout), "Layout Ambisonics");
+            plugin.parameters.getParameter("spatialMode")->setValueNotifyingHost(0.75f);
+            plugin.setRateAndBufferSizeDetails(48000, 128);
+            plugin.prepareToPlay(48000, 128);
+            plugin.meters().start();
+            for (int n : { 1, 128, 511, 1024, 17 })
+            {
+                juce::AudioBuffer<float> block(4, n);
+                block.clear();
+                block.setSample(0, 0, 0.25f);
+                render(plugin, block, false);
+                render(plugin, block, true);
+            }
+            plugin.meters().stop();
+            plugin.releaseResources();
+        }
+    }
 }
 
 int main()
@@ -238,6 +268,7 @@ int main()
     {
         juce::ScopedJuceInitialiser_GUI gui;
         validateHooks();
+        ambisonicBuses();
         checkBridge();
         for (int rate : { 44100, 48000, 96000 })
             for (int channels : { 1, 2 })

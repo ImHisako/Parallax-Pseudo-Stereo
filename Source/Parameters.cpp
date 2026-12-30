@@ -6,7 +6,7 @@ namespace parallax
 {
     namespace
     {
-        constexpr int schemaVersion = 4;
+        constexpr int schemaVersion = 5;
     }
 
     State::ParameterLayout makeLayout()
@@ -15,15 +15,16 @@ namespace parallax
         for (size_t i = 0; i < definitions.size(); ++i)
         {
             const auto& d = definitions[i];
-            const juce::ParameterID id { d.id, 1 };
+            const juce::ParameterID id { d.id, i >= spatialMode ? 2 : 1 };
             if (i == monoSafe || i == oneShot || i == trigger || i == monoCheck
                 || i == autoMode || i == referenceMatch || i == fullAutoPan || i == panReverse)
                 layout.add(std::make_unique<juce::AudioParameterBool>(id, d.name, d.initial != 0));
-            else if (i == character || i == rateSync || i == shape)
+            else if (i == character || i == rateSync || i == shape || i == spatialMode)
             {
                 const auto options = i == character
                     ? juce::StringArray { "Natural", "Soft", "Diffuse" }
                     : i == rateSync ? juce::StringArray { "Free", "1/1", "1/2", "1/4", "1/8", "1/16" }
+                    : i == spatialMode ? juce::StringArray { "Stereo", "3D Binaural", "4D Orbit", "8D Orbit", "Ambisonics" }
                     : juce::StringArray { "Sine", "Triangle", "Square", "Random", "Draw" };
                 layout.add(std::make_unique<juce::AudioParameterChoice>(id, d.name, options, int(d.initial)));
             }
@@ -56,13 +57,14 @@ namespace parallax
         if (! xml || ! xml->hasTagName("ParallaxState"))
             return false;
         const auto version = xml->getStringAttribute("version");
-        if (version != "1" && version != "2" && version != "3" && version != juce::String(schemaVersion))
+        if (version != "1" && version != "2" && version != "3" && version != "4"
+            && version != juce::String(schemaVersion))
             return false;
 
         // Validare l'intero stato prima di cambiare anche un solo parametro.
         auto tree = juce::ValueTree::fromXml(*xml);
         const int expected = version == "1" ? shape : version == "2" ? autoMode
-                           : version == "3" ? fullAutoPan : count;
+                           : version == "3" ? fullAutoPan : version == "4" ? spatialMode : count;
         if (tree.getNumChildren() != expected)
             return false;
         for (int i = 0; i < count; ++i)

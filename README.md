@@ -4,6 +4,8 @@
 
 **Parallax trasforma in tempo reale il segnale di un microfono mono in pseudo-stereo.** Puoi ascoltare il risultato in cuffia o trasmetterlo in diretta, regolando larghezza e movimento anche durante la chiamata.
 
+**In sviluppo · 1.1.0** — Nei sorgenti trovi [3D binaurale, orbite 4D e 8D e Ambisonics](docs/spaziale.md). Per provarli in cuffia compila il progetto e scegli **Spatial Mode** nel pannello centrale. I download 1.0.0 qui sotto conservano le funzioni originali.
+
 ## Scarica Parallax 1.0.0 per Windows x64
 
 - [Equalizer APO e Voicemeeter Banana](https://github.com/ImHisako/Parallax-Pseudo-Stereo/releases/download/v1.0.0/Parallax-1.0.0-Voicemeeter-x64.zip) · DLL VST2, profili B1/B2 e guida per Discord.

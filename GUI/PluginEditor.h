@@ -2,6 +2,7 @@
 
 #include "DrawPad.h"
 #include "Meters.h"
+#include "PresetBox.h"
 
 class ParallaxProcessor;
 
@@ -22,12 +23,14 @@ private:
     void chooseFile(bool save);
     void learnReference();
     void addParameter(parallax::Key);
+    void paintSpace(juce::Graphics&);
+    int rowY(parallax::Key, int) const noexcept;
     using State = parallax::State;
     ParallaxProcessor& plugin;
     parallax::EditSession edits;
     ParallaxDrawPad pad;
     ParallaxMeters meters;
-    juce::ComboBox presets;
+    ParallaxPresetBox presets;
     juce::TextButton voicemeeter { "Voicemeeter" };
     juce::TextButton open { "Apri" }, save { "Salva" }, a { "A" }, b { "B" }, copy { "A > B" },
                      undo { "Annulla" }, redo { "Ripeti" }, learn { "Acquisisci riferimento" };
@@ -40,4 +43,9 @@ private:
     juce::TooltipWindow tips { this, 550 };
     juce::AffineTransform scale;
     int focusOrder = 0;
+    int mode = -1;
+    int displayedProgram = -1;
+    parallax::Patch lastPatch {};
+    float lastTurns = -1;
+    bool spatial = false, encode = false, decode = false;
 };

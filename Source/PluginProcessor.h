@@ -59,6 +59,7 @@ private:
     std::atomic<bool> started { false };
     void render(juce::AudioBuffer<float>&, bool bypassed);
     parallax::PseudoStereo stereo;
+    parallax::AmbisonicEncoder encoder;
     std::unique_ptr<parallax::MeterFeed> feed = std::make_unique<parallax::MeterFeed>();
     parallax::ParameterSmoothing smoothing { parameters };
     static_assert(std::atomic<float>::is_always_lock_free);

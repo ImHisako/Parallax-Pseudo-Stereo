@@ -4,6 +4,7 @@
 #include "Controls.h"
 #include "Correlation.h"
 #include "Motion.h"
+#include "Spatial.h"
 #include "WidthAssistant.h"
 #include <algorithm>
 #include <array>
@@ -43,53 +44,6 @@ namespace parallax
         std::vector<float> delay;
         size_t position = 0, invalid = 0;
         float coefficient = 0;
-    };
-
-    // Butterworth del sesto ordine sul solo Side. Le tre sezioni a variabili
-    // di stato conservano la storia anche durante la rampa del taglio.
-    class SideHighPass
-    {
-    public:
-        void prepare(double rate) noexcept
-        {
-            sampleRate = rate;
-            previousHz = 0;
-            sections = {};
-        }
-
-        float process(float input, float hz) noexcept
-        {
-            if (hz != previousHz)
-            {
-                previousHz = hz;
-                g = std::tan(3.141592653589793 * std::min(double(hz) / sampleRate, 0.45));
-                for (size_t i = 0; i < sections.size(); ++i)
-                    sections[i].a = 1.0 / (1.0 + g * (g + damping[i]));
-            }
-            double x = input;
-            for (size_t i = 0; i < sections.size(); ++i)
-            {
-                auto& s = sections[i];
-                const double high = (x - (damping[i] + g) * s.band - s.low) * s.a;
-                const double band = s.band + g * high;
-                s.band = band + g * high;
-                s.low += 2.0 * g * band;
-                x = high;
-            }
-            return static_cast<float>(x);
-        }
-
-        void reset() noexcept
-        {
-            for (auto& s : sections) s.band = s.low = 0;
-        }
-
-    private:
-        struct Section { double band = 0, low = 0, a = 0; };
-        static constexpr std::array<double, 3> damping { 1.9318516526, 1.4142135624, 0.5176380902 };
-        std::array<Section, 3> sections {};
-        double sampleRate = 48000, g = 0;
-        float previousHz = 0;
     };
 
     class Decorrelator
@@ -146,12 +100,14 @@ namespace parallax
             bass.prepare(rate);
             movingBass.prepare(rate);
             oscillator.prepare(rate);
+            spatial.prepare(rate);
             assistant.prepare(rate);
             release = static_cast<float>(1.0 - std::exp(-1.0 / (0.050 * rate)));
             sideTrim = outputTrim = 1.0f;
             scene = {};
             bypassStep = static_cast<float>(1.0 / (0.010 * rate));
             bypass = 0;
+            classicActive = false;
             ready = true;
         }
 
@@ -159,13 +115,14 @@ namespace parallax
         {
             resetWetPath();
             oscillator.reset();
+            spatial.reset();
             adaptation.reset();
             assistant.reset();
             bypass = 0;
             scene = {};
         }
 
-        Stereo process(Stereo dry, const Controls& c, bool bypassed) noexcept
+        Stereo process(Stereo dry, const Controls& c, bool bypassed, const Ambisonic* field = nullptr) noexcept
         {
             if (! ready)
                 return dry;
@@ -182,25 +139,51 @@ namespace parallax
                 // Mantieni tempo, acquisizione del riferimento e misura L/R.
                 // A rampa conclusa nessun crossover, FFT o ritardo da far avanzare.
                 oscillator.process(c, false);
+                if (c.spatial > 0) spatial.advance(c);
                 assistant.process(mid, original, 0, c, SourceKind::quiet);
                 adaptation.observe(dry, false, c.monoSafe);
                 scene = dry;
                 return dry;
             }
-            const bool needSpectrum = c.fullAutoPan < 1 && (c.transientPreserve > 0 || c.autoMode > 0);
-            const auto allowed = analysis.process(mid, original, c.transientPreserve, needSpectrum);
-            // Togliere i bassi anche prima della modulazione evita di
-            // trasportarli sopra il taglio con un movimento veloce.
-            const float movingLow = movingBass.process(allowed[0], c.bassMonoHz);
-            const float pan = oscillator.process(c);
-            const float spread = bands[0].process(allowed[0], c.character)
-                               + bands[1].process(allowed[1], c.character)
-                               + pan * (c.lowMotion * movingLow + c.highMotion * allowed[1]);
-            const float side = bass.process(spread, c.bassMonoHz);
+            const float space = field ? 1.0f : c.spatial;
+            const float fullPan = (1 - space) * c.fullAutoPan;
+            float side = 0;
+            const float pan = oscillator.process(c, space < 1);
+            if (space < 1)
+            {
+                classicActive = true;
+                const bool needSpectrum = fullPan < 1 && (c.transientPreserve > 0 || c.autoMode > 0);
+                const auto allowed = analysis.process(mid, original, c.transientPreserve, needSpectrum);
+                // Rimuovere i bassi prima della modulazione evita di
+                // trasportarli sopra il taglio con un movimento veloce.
+                const float movingLow = movingBass.process(allowed[0], c.bassMonoHz);
+                const float spread = bands[0].process(allowed[0], c.character)
+                                   + bands[1].process(allowed[1], c.character)
+                                   + pan * (c.lowMotion * movingLow + c.highMotion * allowed[1]);
+                side = bass.process(spread, c.bassMonoHz);
+            }
+            else if (classicActive)
+            {
+                analysis.resetBands();
+                clearClassic();
+            }
+            float colour = 0;
+            if (space > 0)
+            {
+                const float attack = analysis.spatialAttack(mid, space >= 1, c.autoMode > 0);
+                const auto cues = spatial.process(mid, c, attack, field);
+                side = (1 - space) * side + space * cues.side;
+                colour = space * cues.mid * c.mix * std::min(c.width, 1.0f);
+            }
+            else
+            {
+                analysis.resetSpatial();
+                spatial.reset();
+            }
             const float width = assistant.process(mid, original, side * c.width, c, analysis.spectrum().source);
             const float delta = side * width * c.mix * adaptation.get() * c.gain;
-            const float l = c.gain * inputL;
-            const float r = c.gain * inputR;
+            const float l = c.gain * (inputL + colour);
+            const float r = c.gain * (inputR + colour);
 
             // Prima si riduce solo il Side aggiunto. Se il segnale diretto
             // supera il fondo scala si applica lo stesso fattore a L e R.
@@ -209,20 +192,26 @@ namespace parallax
             sideTrim = recover(sideTrim, magnitude > margin ? margin / magnitude : 1.0f);
             // Full Auto Pan sposta tutto il Mid, bassi inclusi. La media L/R resta
             // costante prima del limitatore. Il dry stereo rimane intatto a Mix zero.
-            const float wet = c.fullAutoPan * c.mix;
-            const float position = oscillator.fullPan() * c.panDepth * (1 - 2 * c.panReverse);
-            const float voice = wet * (mid * c.gain);
-            const float spreadOnly = (1 - c.fullAutoPan) * (delta * sideTrim);
-            const float wetL = (1 - wet) * l + voice * (1 - position) + spreadOnly;
-            const float wetR = (1 - wet) * r + voice * (1 + position) - spreadOnly;
+            const float spreadOnly = delta * sideTrim;
+            float wetL = l + spreadOnly, wetR = r - spreadOnly;
+            if (fullPan > 0)
+            {
+                const float wet = fullPan * c.mix;
+                const float position = oscillator.fullPan() * c.panDepth * (1 - 2 * c.panReverse);
+                const float voice = wet * (mid * c.gain);
+                wetL = (1 - wet) * l + voice * (1 - position) + (1 - fullPan) * spreadOnly;
+                wetR = (1 - wet) * r + voice * (1 + position) - (1 - fullPan) * spreadOnly;
+            }
             const float peak = std::max(std::abs(wetL), std::abs(wetR));
             outputTrim = recover(outputTrim, peak > 1.0f ? 1.0f / peak : 1.0f);
             const Stereo out { std::clamp(wetL * outputTrim, -1.0f, 1.0f),
                                std::clamp(wetR * outputTrim, -1.0f, 1.0f) };
 
             scene = out;
-            adaptation.observe(out, ! bypassed && c.fullAutoPan < 1 && c.width * c.mix > 0.0001f, c.monoSafe);
+            adaptation.observe(out, ! bypassed && fullPan < 1 && c.width * c.mix > 0.0001f, c.monoSafe);
 
+            if (! bypassed && bypass == 0 && c.monoCheck == 0)
+                return out;
             bypass = std::clamp(bypass + (bypassed ? bypassStep : -bypassStep), 0.0f, 1.0f);
             if (bypass == 1.0f)
             {
@@ -249,6 +238,7 @@ namespace parallax
         float limiterGain() const noexcept { return outputTrim; }
         Stereo stereoScene() const noexcept { return scene; }
         float referenceRatio() const noexcept { return assistant.referenceRatio(); }
+        float spatialTurns() const noexcept { return spatial.turns(); }
 
     private:
         static float clean(float x) noexcept
@@ -257,12 +247,19 @@ namespace parallax
             return std::isfinite(x) && std::abs(x) >= std::numeric_limits<float>::min() ? x : 0.0f;
         }
 
-        void resetWetPath() noexcept
+        void clearClassic() noexcept
         {
-            analysis.reset();
             for (auto& band : bands) band.reset();
             bass.reset();
             movingBass.reset();
+            classicActive = false;
+        }
+
+        void resetWetPath() noexcept
+        {
+            analysis.reset();
+            clearClassic();
+            spatial.clearAudio();
             sideTrim = outputTrim = 1;
         }
 
@@ -278,8 +275,9 @@ namespace parallax
         AdaptiveWidth adaptation;
         SideHighPass bass, movingBass;
         Motion oscillator;
+        SpatialRenderer spatial;
         WidthAssistant assistant;
-        bool ready = false;
+        bool ready = false, classicActive = false;
         float release = 0, sideTrim = 1, outputTrim = 1, bypass = 0, bypassStep = 0;
     };
 }

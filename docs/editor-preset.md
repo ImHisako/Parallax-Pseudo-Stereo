@@ -1,8 +1,10 @@
-# Parallax 1.0.0 · Editor e preset
+# Parallax 1.1.0 · Editor e preset
 
 ## Ascolto e confronti
 
-Il menu in alto contiene Init e i sette [preset di fabbrica](../Presets/Factory.xml). Con Init si torna ai valori iniziali. Quando i controlli differiscono da quelli di fabbrica il menu indica Personalizzato. Apri e Salva gestiscono un file XML v2 con tutti i 33 parametri, compresi curva, Auto, riferimento, Mono Check e [Full Auto Pan](microfono.md). I preset v1 si aprono con Full Auto Pan spento. I valori vengono controllati prima di applicare il file. I messaggi di stato appaiono sotto Acquisisci riferimento.
+Il selettore dei preset apre una lista interna all'editor. Un clic su una riga applica subito i parametri, anche partendo da **Personalizzato**. Puoi usare le frecce e Invio per scegliere o Esc per chiudere. Il motore mantiene le rampe di transizione per evitare click. Il test `editor_presets` misura 128 selezioni dalla chiamata della riga all'aggiornamento dei parametri, esclusi il mouse fisico e il ridisegno.
+
+Il menu in alto contiene Init e i sette [preset di fabbrica](../Presets/Factory.xml). Con Init si torna ai valori iniziali. Quando i controlli differiscono da quelli di fabbrica il menu indica Personalizzato. Apri e Salva gestiscono un file XML v3 con tutti i 36 parametri, compresi i [controlli spaziali](spaziale.md). I preset v1 e v2 si aprono in Stereo. I preset v1 recuperano anche [Full Auto Pan](microfono.md) spento. I valori vengono controllati prima di applicare il file. I messaggi di stato appaiono sotto Acquisisci riferimento.
 
 All'apertura dell'editor le memorie A e B partono dalla regolazione corrente. Selezionare A, scegliere un preset e passare a B per ritrovare il punto di partenza. **A > B** copia A sopra B e azzera la cronologia della destinazione. Il verso dipende dalla memoria selezionata. Annulla e Ripeti conservano fino a 100 operazioni per ciascuna memoria. Un cambio di preset o un tratto disegnato sono una sola operazione. Si possono usare anche Ctrl+Z, Ctrl+Y e Ctrl+Maiusc+Z. La DAW salva i parametri attivi. Le memorie di confronto e le cronologie durano fino alla chiusura dell'editor.
 

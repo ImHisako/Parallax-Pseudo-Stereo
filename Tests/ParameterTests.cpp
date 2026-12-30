@@ -69,7 +69,7 @@ namespace
         ParallaxProcessor source, restored;
         const float values[] = { 180, 90, 0.63f, 42, 2, 222, 38, 0, 15, -12, 4,
                                  4, 225, 42, 1, 1, 15, 65, 1, -92, 40, 20, -32, 0, 30, -85, 95,
-                                 1, 1, -19.5f, 1, 80, 1 };
+                                 1, 1, -19.5f, 1, 80, 1, 3, -120, 27 };
         static_assert(std::size(values) == p::count);
         for (int i = 0; i < p::count; ++i)
             change(source, static_cast<p::Key>(i), values[i]);
@@ -140,6 +140,21 @@ namespace
         }
         change(restored, p::width, 33);
         xml->setAttribute("version", 4);
+        invalid(*xml);
+        auto v4 = juce::ValueTree::fromXml(*xml);
+        for (int i = p::spatialMode; i < p::count; ++i)
+            v4.removeChild(v4.getChildWithProperty("id", p::definitions[i].id), nullptr);
+        change(restored, p::spatialMode, 4);
+        juce::AudioProcessor::copyXmlToBinary(*v4.createXml(), state);
+        restored.setStateInformation(state.getData(), int(state.getSize()));
+        for (int i = 0; i < p::count; ++i)
+        {
+            const auto& d = p::definitions[i];
+            require(near(restored.parameters.getRawParameterValue(d.id)->load(),
+                         i < p::spatialMode ? values[i] : d.initial), "Migrazione v4 non riuscita");
+        }
+        change(restored, p::width, 33);
+        xml->setAttribute("version", 5);
         xml->getFirstChildElement()->setAttribute("value", "nan");
         invalid(*xml);
         xml->getFirstChildElement()->setAttribute("value", 999);
@@ -172,6 +187,9 @@ namespace
         change(plugin, p::curve2, -100);
         change(plugin, p::oneShot, 1);
         change(plugin, p::trigger, 1);
+        change(plugin, p::spatialMode, 3);
+        change(plugin, p::azimuth, -35);
+        change(plugin, p::elevation, 80);
         ramp.updateTargets(0);
         auto advance = [&](int samples)
         {
@@ -181,6 +199,9 @@ namespace
             return last;
         };
         const auto mid = advance(480);
+        require(near(mid.spatial, 0.5f) && near(mid.orbit, 0.5f) && near(mid.vertical, 0.5f)
+                && mid.ambisonic == 0 && std::abs(mid.azimuthDeg) < 0.001f
+                && std::abs(mid.elevationDeg - 40) < 0.001f, "Rampa spaziale");
         require(near(mid.phaseOffset, 0.375f) && near(mid.humanize, 0.25f)
                 && near(mid.lowMotion, 0.35f) && near(mid.highMotion, 0.65f)
                 && near(mid.monoCheck, 0.5f) && near(mid.curve[2], 0)

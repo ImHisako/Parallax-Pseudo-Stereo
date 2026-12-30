@@ -24,10 +24,13 @@ namespace
         { p::character, 34, 598, 278, "Scegli una cascata naturale, delicata o diffusa." },
         { p::fullAutoPan, 34, 658, 138, "Muove tutta la voce. Usa Rate, Pan Depth e Mix. Lascia 6,1 dB di margine." },
         { p::monoSafe, 182, 658, 130, "Riduce la larghezza quando la correlazione rimane bassa." },
+        { p::spatialMode, 491, 277, 198, "Stereo classico, sorgente 3D, orbite 4D e 8D o scena Ambisonics in cuffia." },
+        { p::azimuth, 359, 313, 158, "Direzione di partenza. Zero davanti, valori positivi verso sinistra." },
+        { p::elevation, 531, 313, 158, "Altezza della sorgente. Zero sul piano orizzontale, valori positivi verso l'alto." },
         { p::motion, 359, 313, 158, "Alza Motion per ascoltare la traiettoria dello pseudo-stereo." },
         { p::panDepth, 531, 313, 158, "A 100% con Mix al massimo la voce arriva fino a un solo canale." },
-        { p::depth, 359, 370, 158, "Escursione del movimento dello pseudo-stereo." },
-        { p::panReverse, 531, 380, 158, "Inverte la direzione di Full Auto Pan." },
+        { p::depth, 359, 370, 158, "Escursione del movimento stereo o variazione di altezza in 8D." },
+        { p::panReverse, 531, 380, 158, "Inverte la direzione di Full Auto Pan e delle orbite 4D e 8D." },
         { p::shape, 359, 427, 158, "Seleziona la forma del movimento. Draw usa i punti della curva." },
         { p::rateSync, 531, 427, 158, "Sincronizza il ciclo ai BPM. Senza tempo valido viene usato Rate." },
         { p::rate, 359, 484, 158, "Frequenza libera in Hz." },
@@ -77,6 +80,7 @@ ParallaxEditor::ParallaxEditor(ParallaxProcessor& owner)
     presets.setWantsKeyboardFocus(true);
     presets.setHasFocusOutline(true);
     addAndMakeVisible(presets);
+    addChildComponent(presets.list);
     presets.onChange = [this]
     {
         const int index = presets.getSelectedId() - 1;
@@ -172,7 +176,7 @@ void ParallaxEditor::addParameter(p::Key key)
 {
     auto& state = plugin.parameters;
     const auto& d = p::definitions[key];
-    if (key == p::character || key == p::rateSync || key == p::shape)
+    if (key == p::character || key == p::rateSync || key == p::shape || key == p::spatialMode)
     {
         auto box = std::make_unique<juce::ComboBox>();
         box->addItemList(state.getParameter(d.id)->getAllValueStrings(), 1);
@@ -220,22 +224,58 @@ void ParallaxEditor::addParameter(p::Key key)
 
 void ParallaxEditor::refresh()
 {
-    const bool fullPan = plugin.parameters.getRawParameterValue("fullAutoPan")->load() > 0;
-    for (auto k : { p::width, p::motion, p::depth, p::bassMono, p::transientPreserve, p::monoSafe,
-                    p::character, p::phaseOffset, p::lowMotion, p::highMotion, p::autoMode,
-                    p::referenceMatch, p::referenceDb })
-        controls[k]->setEnabled(! fullPan);
-    learn.setEnabled(! fullPan);
+    const auto patch = plugin.bank.capture();
+    const int selected = int(patch[p::spatialMode]);
+    const bool foaIn = plugin.getTotalNumInputChannels() == 4;
+    const bool foaOut = plugin.getTotalNumOutputChannels() == 4;
+    if (mode != selected || decode != foaIn || encode != foaOut)
+    {
+        mode = selected;
+        decode = foaIn;
+        encode = foaOut;
+        spatial = mode != 0 || decode || encode;
+        for (auto k : { p::motion, p::panDepth, p::shape, p::phaseOffset, p::lowMotion,
+                        p::highMotion, p::humanize, p::oneShot, p::trigger })
+            controls[k]->setVisible(! spatial);
+        for (auto k : { p::azimuth, p::elevation })
+            controls[k]->setVisible(spatial && ! decode);
+        for (auto k : { p::spatialMode, p::rate, p::rateSync, p::panReverse, p::depth })
+            controls[k]->setVisible(! decode);
+        pad.setVisible(! spatial);
+        resized();
+        repaint();
+    }
+    const bool rotating = mode == 2 || mode == 3;
+    const bool fullPan = ! spatial && patch[p::fullAutoPan] > 0;
+    for (auto k : { p::width, p::motion, p::transientPreserve, p::monoSafe, p::phaseOffset,
+                    p::lowMotion, p::highMotion, p::autoMode, p::referenceMatch, p::referenceDb })
+        controls[k]->setEnabled(! fullPan && ! encode);
+    for (auto k : { p::rate, p::rateSync, p::panReverse })
+        controls[k]->setEnabled(! spatial || rotating);
+    controls[p::depth]->setEnabled(! fullPan && (! spatial || mode == 3));
+    controls[p::fullAutoPan]->setEnabled(! spatial);
+    controls[p::character]->setEnabled(! fullPan && ! spatial);
+    controls[p::bassMono]->setEnabled(! fullPan && (! encode || rotating));
+    controls[p::monoCheck]->setEnabled(! encode);
+    learn.setEnabled(! fullPan && ! encode && ! decode);
     const int active = edits.active();
     a.setToggleState(active == 0, juce::dontSendNotification);
     b.setToggleState(active == 1, juce::dontSendNotification);
     copy.setButtonText(active == 0 ? "A > B" : "B > A");
     undo.setEnabled(edits.canUndo());
     redo.setEnabled(edits.canRedo());
-    const int program = plugin.bank.current() + 1;
-    if (presets.getSelectedId() != program)
-        presets.setSelectedId(program, juce::dontSendNotification);
-    pad.repaint();
+    if (displayedProgram < 0 || lastPatch != patch)
+    {
+        displayedProgram = plugin.bank.current() + 1;
+        if (presets.getSelectedId() != displayedProgram)
+            presets.setSelectedId(displayedProgram, juce::dontSendNotification);
+        if (! spatial) pad.repaint();
+    }
+    const float turns = plugin.meters().orbitTurns.load(std::memory_order_relaxed);
+    if (spatial && ! decode && (turns != lastTurns || lastPatch != patch))
+        repaint(juce::Rectangle<float>(347, 483, 352, 210).transformedBy(scale).getSmallestIntegerContainer());
+    lastTurns = turns;
+    lastPatch = patch;
 }
 
 void ParallaxEditor::timerCallback()
@@ -312,6 +352,11 @@ void ParallaxEditor::learnReference()
     status.setText("Riferimento acquisito", juce::dontSendNotification);
 }
 
+int ParallaxEditor::rowY(p::Key key, int y) const noexcept
+{
+    return spatial && key == p::rate ? 427 : y;
+}
+
 void ParallaxEditor::resized()
 {
     const auto factor = std::min(float(getWidth()) / u::width, float(getHeight()) / u::height);
@@ -323,6 +368,7 @@ void ParallaxEditor::resized()
         c.setTransform(scale);
     };
     place(presets, 185, 19, 186, 34);
+    place(presets.list, 185, 56, 186, 8 + 32 * p::Bank::programs);
     place(open, 379, 19, 61, 34);
     place(save, 447, 19, 64, 34);
     place(a, 534, 19, 36, 34);
@@ -336,7 +382,8 @@ void ParallaxEditor::resized()
     {
         const auto key = row.key;
         if (buttons[key]) place(*controls[key], row.x, row.y, row.w, 34);
-        else place(*controls[key], row.x, row.y + 21, row.w, 29);
+        else if (key == p::spatialMode) place(*controls[key], row.x, row.y, row.w, 29);
+        else place(*controls[key], row.x, rowY(key, row.y) + 21, row.w, 29);
     }
     place(learn, 737, 418, 268, 34);
     place(status, 734, 456, 276, 27);
@@ -361,11 +408,74 @@ void ParallaxEditor::paint(juce::Graphics& g)
     u::panel(g, 341, 270, 367, 432);
     u::panel(g, 719, 270, 305, 432);
     u::label(g, "SPAZIO E USCITA", 34, 282, 275, u::mint, 15);
-    u::label(g, "MOVIMENTO", 359, 282, 310, u::copper, 15);
+    u::label(g, decode ? "AMBISONICS   /   DECODER HRTF" : "SPATIAL MODE", 359, 282, 310, u::copper, 15);
     u::label(g, "ASSISTENTE", 737, 282, 265, u::mint, 15);
-    u::label(g, "TRAIETTORIA  /  DRAW", 737, 495, 265, u::lilac, 15);
-    u::label(g, "Trascina o usa le frecce", 737, 670, 264, u::soft, 14);
+    if (spatial) paintSpace(g);
+    else
+    {
+        u::label(g, "TRAIETTORIA  /  DRAW", 737, 495, 265, u::lilac, 15);
+        u::label(g, "Trascina o usa le frecce", 737, 670, 264, u::soft, 14);
+    }
     for (const auto& row : rows)
-        if (! buttons[row.key])
-            u::label(g, p::definitions[row.key].name, row.x, row.y, row.w);
+        if (! buttons[row.key] && row.key != p::spatialMode && controls[row.key]->isVisible())
+            u::label(g, p::definitions[row.key].name, row.x, rowY(row.key, row.y), row.w);
+}
+
+void ParallaxEditor::paintSpace(juce::Graphics& g)
+{
+    u::label(g, encode ? "USCITA AMBIX  /  FOA" : "CUFFIE  /  HRTF", 737, 495, 265, u::lilac, 15);
+    if (encode || decode || mode == 4)
+    {
+        u::label(g, encode ? "Uscita a quattro canali" : decode ? "Ingresso a quattro canali"
+                                                             : "Scena interna di primo ordine", 737, 531, 268);
+        u::label(g, "ACN / SN3D     W   Y   Z   X", 737, 558, 268, u::mint);
+        u::label(g, encode ? "I meter mostrano W +/- Y/2." : "Sei diffusori virtuali in cuffia.", 737, 604, 268, u::soft);
+        u::label(g, encode || decode ? "Mix a zero mantiene solo W." : "Mix a zero ripristina il dry.", 737, 631, 268, u::soft);
+    }
+    else
+    {
+        u::label(g, mode == 3 ? "Orbita con variazione di altezza" : mode == 2 ? "Orbita orizzontale"
+                                                                            : "Sorgente fissa", 737, 531, 268);
+        u::label(g, "Azimuth positivo verso sinistra.", 737, 565, 268, u::soft);
+        u::label(g, "Elevation positiva verso l'alto.", 737, 591, 268, u::soft);
+        u::label(g, "Mono Safe protegge la somma.", 737, 635, 268, u::mint);
+    }
+    if (decode)
+    {
+        u::label(g, "Il bus della DAW definisce la scena.", 359, 330, 330);
+        u::label(g, "W    Pressione omnidirezionale", 359, 408, 330, u::mint);
+        u::label(g, "Y     Sinistra / destra", 359, 447, 330);
+        u::label(g, "Z     Alto / basso", 359, 486, 330);
+        u::label(g, "X     Davanti / dietro", 359, 525, 330);
+        u::label(g, "Uscita stereo binaurale", 359, 629, 330, u::copper);
+        return;
+    }
+
+    const auto patch = plugin.bank.capture();
+    p::Controls c;
+    c.azimuthDeg = patch[p::azimuth];
+    c.elevationDeg = patch[p::elevation];
+    c.depth = patch[p::depth] * 0.01f;
+    c.orbit = mode == 2 || mode == 3 ? 1.0f : 0.0f;
+    c.vertical = mode == 3 ? 1.0f : 0.0f;
+    const auto d = p::Trajectory::position(c, plugin.meters().orbitTurns.load(std::memory_order_relaxed));
+    const auto centre = juce::Justification::centred;
+    u::label(g, "Davanti", 411, 487, 76, u::soft, 13, centre);
+    u::label(g, "Dietro", 411, 667, 76, u::soft, 13, centre);
+    u::label(g, "L", 352, 577, 16, u::soft, 13, centre);
+    u::label(g, "R", 530, 577, 16, u::soft, 13, centre);
+    u::label(g, "Alto", 582, 487, 76, u::soft, 13, centre);
+    u::label(g, "Basso", 582, 667, 76, u::soft, 13, centre);
+    g.setColour(u::line);
+    g.drawEllipse(375, 514, 148, 148, 1.5f);
+    g.drawEllipse(412, 551, 74, 74, 1);
+    g.drawLine(375, 588, 523, 588);
+    g.drawLine(449, 514, 449, 662);
+    g.drawLine(620, 514, 620, 662, 2);
+    g.drawLine(607, 588, 633, 588);
+    g.setColour(u::mint);
+    g.drawLine(449, 588, 449 - 74 * d.y, 588 - 74 * d.x, 2);
+    g.fillEllipse(443 - 74 * d.y, 582 - 74 * d.x, 12, 12);
+    g.setColour(u::copper);
+    g.fillEllipse(614, 582 - 74 * d.z, 12, 12);
 }

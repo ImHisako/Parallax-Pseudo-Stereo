@@ -1,6 +1,10 @@
-# Parallax 1.0.0 per Windows x64
+# Parallax per Windows x64
 
 Estrai tutto lo ZIP in una cartella. Se aggiorni una versione precedente, chiudi le applicazioni che usano il plugin e conserva una copia della vecchia versione. Scegli un solo percorso per elaborare la voce.
+
+## Audio in cuffia dalla versione 1.1
+
+Nel pannello centrale seleziona **Spatial Mode**. Con **3D Binaural** posizioni la voce usando Azimuth ed Elevation. **4D Orbit** gira a quota fissa e **8D Orbit** varia anche l'altezza con Depth. Prova Rate a 0,25 Hz per un giro ogni quattro secondi. **Ambisonics** su uscita stereo riproduce la scena in cuffia. Per ascoltare di nuovo Full Auto Pan torna a **Stereo**.
 
 ## Voicemeeter Banana ed Equalizer APO
 
