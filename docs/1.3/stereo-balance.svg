@@ -1,0 +1,47 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1040" height="368" viewBox="0 0 1040 368" role="img" aria-labelledby="title description">
+  <title id="title">Stereo balance across three passes of the same recording in Parallax</title>
+  <desc id="description">Left minus right level in the voice demo, measured in 100 ms windows. Bars above the line indicate a louder left channel. At 3.6 seconds into each pass, enabling Voice Motion changes which channel is louder.</desc>
+  <rect width="1040" height="368" rx="18" fill="#111825"/>
+  <g font-family="DejaVu Sans, Arial, sans-serif">
+  <text x="24" y="36" font-size="21" fill="#eff4ff" text-anchor="start" font-weight="600">Stereo balance</text>
+  <text x="333" y="35" font-size="17" fill="#8dedda" text-anchor="start" font-weight="600">↑  Left</text>
+  <text x="482" y="35" font-size="17" fill="#c0b1ff" text-anchor="start" font-weight="600">↓  Right</text>
+  <text x="932" y="35" font-size="18" fill="#ffd199" text-anchor="middle" font-weight="600">3.6 – 3.7 s</text>
+  <path d="M24 54H1016M24 144H1016M24 234H1016M24 324H1016" stroke="#303c50" stroke-width="1" fill="none"/>
+  <path d="M188 54V324" stroke="#2b374b" stroke-width="1" fill="none"/>
+  <text x="188" y="351" font-size="15" fill="#afc0d8" text-anchor="middle" font-weight="400">0</text>
+  <path d="M288 54V324" stroke="#2b374b" stroke-width="1" fill="none"/>
+  <text x="288" y="351" font-size="15" fill="#afc0d8" text-anchor="middle" font-weight="400">1</text>
+  <path d="M388 54V324" stroke="#2b374b" stroke-width="1" fill="none"/>
+  <text x="388" y="351" font-size="15" fill="#afc0d8" text-anchor="middle" font-weight="400">2</text>
+  <path d="M488 54V324" stroke="#2b374b" stroke-width="1" fill="none"/>
+  <text x="488" y="351" font-size="15" fill="#afc0d8" text-anchor="middle" font-weight="400">3</text>
+  <path d="M588 54V324" stroke="#2b374b" stroke-width="1" fill="none"/>
+  <text x="588" y="351" font-size="15" fill="#afc0d8" text-anchor="middle" font-weight="400">4</text>
+  <path d="M688 54V324" stroke="#2b374b" stroke-width="1" fill="none"/>
+  <text x="688" y="351" font-size="15" fill="#afc0d8" text-anchor="middle" font-weight="400">5</text>
+  <path d="M788 54V324" stroke="#2b374b" stroke-width="1" fill="none"/>
+  <text x="788" y="351" font-size="15" fill="#afc0d8" text-anchor="middle" font-weight="400">6</text>
+  <path d="M838 54V324" stroke="#2b374b" stroke-width="1" fill="none"/>
+  <text x="838" y="351" font-size="15" fill="#afc0d8" text-anchor="middle" font-weight="400">6.5 s</text>
+  <rect x="546" y="56" width="14" height="266" rx="5" fill="#ffd199" fill-opacity="0.11" stroke="#ffd199" stroke-width="1.5"/>
+  <text x="24" y="96" font-size="19" fill="#eff4ff" text-anchor="start" font-weight="600">Figure eight</text>
+  <text x="24" y="119" font-size="15" fill="#afc0d8" text-anchor="start" font-weight="400">0.00 s</text>
+  <path d="M188 99H838" stroke="#61718a" stroke-width="1" fill="none"/>
+  <path d="M243 99v-11.65M253 99v-15.27M263 99v-10.29M273 99v-24.29M283 99v-19.98M293 99v-37.67M303 99v-9.88M313 99v-29.99M323 99v-36.14M333 99v-5.20M343 99v-10.44M353 99v-4.64M363 99v-5.00M373 99v-1.15M583 99v-4.34M593 99v-1.98M603 99v-0.00M653 99v-0.00M683 99v-0.03M693 99v-17.33M703 99v-5.18M713 99v-0.23M723 99v-10.37M733 99v-0.69M743 99v-8.87M753 99v-1.70M763 99v-0.50M773 99v-0.60M803 99v-0.76" stroke="#8dedda" stroke-width="7" fill="none"/>
+  <path d="M383 99v2.71M393 99v14.24M403 99v9.99M413 99v6.69M423 99v11.25M433 99v0.54M443 99v25.15M453 99v36.53M463 99v8.48M473 99v9.82M483 99v2.52M493 99v0.01M523 99v0.01M533 99v2.95M543 99v18.90M553 99v22.61M563 99v2.80M573 99v3.15M783 99v13.20M793 99v0.43M823 99v0.00" stroke="#c0b1ff" stroke-width="7" fill="none"/>
+  <text x="932" y="106" font-size="22" fill="#c0b1ff" text-anchor="middle" font-weight="600">−4.5 dB</text>
+  <text x="24" y="186" font-size="19" fill="#eff4ff" text-anchor="start" font-weight="600">Voice Motion</text>
+  <text x="24" y="209" font-size="15" fill="#afc0d8" text-anchor="start" font-weight="400">6.75 s</text>
+  <path d="M188 189H838" stroke="#61718a" stroke-width="1" fill="none"/>
+  <path d="M243 189v-14.07M253 189v-13.92M263 189v-10.59M273 189v-22.06M283 189v-20.58M293 189v-35.44M303 189v-10.33M313 189v-25.15M323 189v-36.00M333 189v-3.70M343 189v-6.82M353 189v-1.30M523 189v-0.00M533 189v-3.07M543 189v-18.49M553 189v-12.59M563 189v-18.94M573 189v-24.73M583 189v-17.81M593 189v-10.29M603 189v-0.02M733 189v-1.72M803 189v-0.60" stroke="#8dedda" stroke-width="7" fill="none"/>
+  <path d="M363 189v0.42M373 189v7.05M383 189v15.57M393 189v24.62M403 189v12.02M413 189v11.52M423 189v21.41M433 189v3.49M443 189v23.93M453 189v32.05M463 189v9.31M473 189v13.08M483 189v2.46M493 189v0.03M653 189v0.00M683 189v0.05M693 189v12.10M703 189v3.58M713 189v1.32M723 189v11.49M743 189v10.90M753 189v5.34M763 189v15.99M773 189v12.07M783 189v18.08M793 189v1.49M823 189v0.00" stroke="#c0b1ff" stroke-width="7" fill="none"/>
+  <text x="932" y="196" font-size="22" fill="#8dedda" text-anchor="middle" font-weight="600">+2.5 dB</text>
+  <text x="24" y="276" font-size="19" fill="#eff4ff" text-anchor="start" font-weight="600">Three copies</text>
+  <text x="24" y="299" font-size="15" fill="#afc0d8" text-anchor="start" font-weight="400">13.50 s</text>
+  <path d="M188 279H838" stroke="#61718a" stroke-width="1" fill="none"/>
+  <path d="M243 279v-14.07M253 279v-13.65M263 279v-9.12M273 279v-16.29M283 279v-9.74M293 279v-23.37M303 279v-6.01M313 279v-19.16M323 279v-33.24M333 279v-0.50M343 279v-4.00M353 279v-1.71M503 279v-0.01M523 279v-0.00M533 279v-3.03M543 279v-18.36M553 279v-11.06M563 279v-13.53M573 279v-19.28M583 279v-10.86M593 279v-9.21M653 279v-0.00M733 279v-1.31M803 279v-1.34" stroke="#8dedda" stroke-width="7" fill="none"/>
+  <path d="M363 279v1.20M373 279v6.89M383 279v15.55M393 279v24.15M403 279v8.84M413 279v6.60M423 279v16.70M433 279v2.94M443 279v16.30M453 279v26.38M463 279v4.92M473 279v8.66M483 279v1.13M493 279v0.08M513 279v0.01M603 279v0.00M683 279v0.05M693 279v12.22M703 279v2.34M713 279v1.75M723 279v10.91M743 279v10.29M753 279v5.30M763 279v14.96M773 279v5.51M783 279v12.89M793 279v1.92M823 279v0.01" stroke="#c0b1ff" stroke-width="7" fill="none"/>
+  <text x="932" y="286" font-size="22" fill="#8dedda" text-anchor="middle" font-weight="600">+2.2 dB</text>
+    </g>
+</svg>
