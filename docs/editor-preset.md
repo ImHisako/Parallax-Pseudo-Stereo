@@ -1,4 +1,4 @@
-# Parallax 0.5 · Editor e preset
+# Parallax 1.0.0 · Editor e preset
 
 ## Ascolto e confronti
 

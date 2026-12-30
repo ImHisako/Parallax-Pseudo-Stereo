@@ -3,7 +3,7 @@ if(POLICY CMP0135)
     cmake_policy(SET CMP0135 NEW)
 endif()
 
-project(Parallax VERSION 0.8.0 LANGUAGES C CXX)
+project(Parallax VERSION 1.0.0 LANGUAGES C CXX)
 
 include(CTest)
 include(FetchContent)
@@ -15,6 +15,7 @@ FetchContent_MakeAvailable(JUCE)
 
 # La copia resta nella build, senza modificare le cartelle dei plugin dell'utente.
 set(stage "${CMAKE_BINARY_DIR}/stage/$<CONFIG>")
+file(GENERATE OUTPUT "${stage}/VERSION.txt" CONTENT "${PROJECT_VERSION}\n")
 juce_add_plugin(Parallax
     COMPANY_NAME "ImHisako"
     BUNDLE_ID com.imhisako.parallax

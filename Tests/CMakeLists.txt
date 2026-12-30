@@ -79,6 +79,7 @@ if(TARGET Parallax_VST2)
     find_package(Python3 3.9 REQUIRED COMPONENTS Interpreter)
     add_test(NAME vst2_host COMMAND "${Python3_EXECUTABLE}"
         "${CMAKE_CURRENT_SOURCE_DIR}/Vst2Host.py" "${stage}/VST2/Parallax.dll")
+    set_tests_properties(vst2_host PROPERTIES ENVIRONMENT "PARALLAX_VERSION=${PROJECT_VERSION}")
     add_test(NAME bridge_vst2 COMMAND "${Python3_EXECUTABLE}"
         "${CMAKE_CURRENT_SOURCE_DIR}/Vst2Host.py" "${stage}/VST2/Parallax.dll" "$<TARGET_FILE:ParallaxMicTests>")
     add_test(NAME voicemeeter_vst2 COMMAND "${Python3_EXECUTABLE}" -B

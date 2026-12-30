@@ -1,0 +1,44 @@
+name: Parallax - release
+
+on:
+  push:
+    tags: ['v*.*.*']
+
+permissions:
+  actions: read
+  contents: write
+
+concurrency: release-${{ github.ref }}
+
+jobs:
+  release:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+    steps:
+      - name: Recupera la build riuscita dello stesso commit su main
+        run: |
+          set -euo pipefail
+          [[ "$GITHUB_REF_NAME" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]
+          run=$(gh run list --workflow build.yml --commit "$GITHUB_SHA" --branch main \
+            --event push --limit 1 --json databaseId,conclusion \
+            --jq '.[0] | select(.conclusion == "success") | .databaseId')
+          [[ "$run" =~ ^[0-9]+$ ]] || { echo "::error::Manca una build riuscita su main per $GITHUB_SHA"; exit 1; }
+          gh run download "$run" --name Parallax-release-windows-x64 --dir release
+          echo "Build verificata: $GITHUB_SERVER_URL/$GH_REPO/actions/runs/$run" >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Controlla versione, archivi e checksum e pubblica su GitHub
+        working-directory: release
+        run: |
+          set -euo pipefail
+          version=${GITHUB_REF_NAME#v}
+          files=("Parallax-$version-Windows-x64.zip" "Parallax-$version-Voicemeeter-x64.zip")
+          for file in "${files[@]}"; do
+            unzip -tq "$file"
+            [[ "$(unzip -p "$file" VERSION.txt | tr -d '\r')" == "$version" ]]
+          done
+          sha256sum "${files[@]}" | diff -u SHA256SUMS.txt -
+          gh release create "$GITHUB_REF_NAME" --verify-tag --title "Parallax $version" \
+            --notes-file CHANGELOG.md "${files[@]}" SHA256SUMS.txt

@@ -1,4 +1,4 @@
-# Parallax 0.5 · Parametri e stato
+# Parallax 1.0.0 · Parametri e stato
 
 Il [motore adattivo](motore-adattivo.md) funziona anche a editor chiuso. L'host può salvare e automatizzare tutti i 33 parametri. Per il primo ascolto lasciare Width al 100%, confrontare Mix a 0 e 100% e alzare Motion su una sorgente con armoniche alte. Con Mono Check si ascolta il centro su entrambi i canali.
 

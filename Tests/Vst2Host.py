@@ -4,6 +4,7 @@ import ctypes as c
 from ctypes import wintypes as win
 from pathlib import Path
 import math
+import os
 import subprocess
 import sys
 import tempfile
@@ -265,6 +266,10 @@ def check_instance(library, previous=None, mic=None):
 
     assert call(0)
     try:
+        if "PARALLAX_VERSION" in os.environ:
+            major, minor, patch = map(int, os.environ["PARALLAX_VERSION"].split("."))
+            expected = (major << 16) | (minor << 8) | patch
+            assert effect.version == call(49) == expected, (effect.version, call(49), expected)
         if mic is not None:
             return test_bridge(handle, effect, call, mic)
         name = c.create_string_buffer(32)

@@ -1,6 +1,17 @@
 # Parallax-Pseudo-Stereo
 
-**Parallax è un plugin in progettazione per trasformare in tempo reale il segnale di un microfono mono in pseudo-stereo.** Chi parla, canta o suona deve poter ascoltare il risultato in cuffia o trasmetterlo in diretta, regolando larghezza e movimento senza interrompere l’audio e senza dover prima registrare la sorgente.
+**Parallax trasforma in tempo reale il segnale di un microfono mono in pseudo-stereo.** Puoi ascoltare il risultato in cuffia o trasmetterlo in diretta, regolando larghezza e movimento anche durante la chiamata.
+
+## Scarica Parallax 1.0.0 per Windows x64
+
+- [Equalizer APO e Voicemeeter Banana](https://github.com/ImHisako/Parallax-Pseudo-Stereo/releases/download/v1.0.0/Parallax-1.0.0-Voicemeeter-x64.zip) · DLL VST2, profili B1/B2 e guida per Discord.
+- [Pacchetto completo](https://github.com/ImHisako/Parallax-Pseudo-Stereo/releases/download/v1.0.0/Parallax-1.0.0-Windows-x64.zip) · Include anche VST3, Standalone e Parallax Mic.
+
+Estrai un solo archivio e apri `LEGGIMI.md`. I binari sono senza firma digitale. Il driver di sviluppo è escluso da entrambi i pacchetti.
+
+[Guida rapida](docs/inizia.md) · [Novità](CHANGELOG.md) · [Release e checksum SHA-256](https://github.com/ImHisako/Parallax-Pseudo-Stereo/releases/tag/v1.0.0)
+
+## Guide e risorse
 
 - [Guida passo passo per Discord con Voicemeeter Banana e Equalizer APO](#voce-stereo-su-discord-con-voicemeeter-banana) · Usa la sola `Parallax.dll` per spostare la voce da destra a sinistra anche a editor chiusi.
 - [Parallax Mic, Bridge e Full Auto Pan per Discord](docs/microfono.md) · Come alternativa al driver Parallax puoi usare [VB-CABLE standard](https://vb-audio.com/Cable/), con **CABLE Input** come uscita e **CABLE Output** come ingresso in Discord. Per regolare gli effetti dal VST2 sull’uscita scelta, seleziona **Bridge per Equalizer APO** a microfono fermo. Usa la DLL dello stesso archivio Windows Release per avere anche Full Auto Pan, Pan Depth e Reverse. La modalità iniziale usa gli effetti integrati nell'app. La [sessione temporanea di sviluppo](Driver/README.md) richiede un ambiente Windows che consenta già il driver senza firma. La distribuzione richiede la firma del driver. Per rimuoverlo usa **Disinstalla driver** oppure `Mic/ParallaxRemoveMic.exe`.
@@ -25,7 +36,7 @@ Il Razer invia una voce mono. Banana la distribuisce sui due canali di B1 e Para
 
 ### 1. Prepara i file su Windows x64
 
-Installa [Voicemeeter Banana](https://vb-audio.com/Voicemeeter/banana.htm) ed [Equalizer APO](https://sourceforge.net/projects/equalizerapo/). Riavvia Windows dopo l’installazione. In [GitHub Actions](https://github.com/ImHisako/Parallax-Pseudo-Stereo/actions/workflows/build.yml) apri una build riuscita che contiene **Parallax-Voicemeeter-Banana-x64**, scarica l’archivio da **Artifacts** ed estrailo.
+Installa [Voicemeeter Banana](https://vb-audio.com/Voicemeeter/banana.htm) ed [Equalizer APO](https://sourceforge.net/projects/equalizerapo/). Riavvia Windows dopo l’installazione. Scarica ed estrai il [pacchetto Voicemeeter](https://github.com/ImHisako/Parallax-Pseudo-Stereo/releases/download/v1.0.0/Parallax-1.0.0-Voicemeeter-x64.zip).
 
 Chiudi gli editor e conserva una copia della vecchia DLL se presente. Copia questi due file nelle cartelle indicate per l’installazione standard.
 
@@ -99,15 +110,16 @@ Confronta i goniometri del [prototipo](docs/fase-5/goniometro.png) e del [motore
 
 Il [workflow GitHub Actions](.github/workflows/build.yml) prepara JUCE 8, compila in Debug e Release su Windows x64 ed esegue CTest. Un job Linux prova il VST3 in Ardour. La [guida alle build](docs/build.md) descrive i test e il download dei pacchetti da **Artifacts**. Le build macOS sono rinviate alla fine del progetto.
 
-Il pacchetto Windows contiene la DLL VST2 per host legacy come Equalizer APO x64, il plugin VST3 e l'applicazione Standalone. La versione 0.7 include un editor vettoriale, sette preset, Auto e Reference Match insieme a [analisi e movimento su due bande](docs/motore-adattivo.md), protezione dei transienti, controllo adattivo della larghezza, ascolto mono e misura della correlazione. Per un primo confronto lasciare Width al 100% e alternare Mix fra 0 e 100%. La DLL VST2 espone due ingressi e due uscite.
+Parallax include un editor vettoriale, sette preset, Auto e Reference Match insieme a [analisi e movimento su due bande](docs/motore-adattivo.md), protezione dei transienti, controllo adattivo della larghezza, ascolto mono e misura della correlazione. Per un primo confronto lasciare Width al 100% e alternare Mix fra 0 e 100%. La DLL VST2 espone due ingressi e due uscite.
 
-| Uso | File nello ZIP Windows Release |
+| Uso | File nel pacchetto completo |
 | --- | --- |
 | Filtro VST di Equalizer APO x64 | `VST2/Parallax.dll` |
 | DAW compatibile con VST3 | Cartella completa `VST3/Parallax.vst3` |
 | Applicazione autonoma | `Standalone/Parallax.exe` |
-| Misura offline delle prestazioni | `Profile/ParallaxProfile.exe` e `Profile/results.txt` |
-| Rapporto di stabilità su due ore di segnale | `Profile/soak.txt` |
+| VB-CABLE ed effetti locali o Bridge | `Mic/ParallaxMic.exe` |
+
+Gli strumenti per le prestazioni e i rapporti di stabilità sono nella cartella `Profile` degli artefatti Windows Release di GitHub Actions.
 
 Il test automatico VST2 usa un host di prova indipendente. In una prova dal vivo con il Razer ed Equalizer APO a 48 kHz è stato misurato il movimento su B1 e confermato l’ascolto stereo in chiamata. Restano da verificare B2 in diretta e la latenza dell’intero percorso.
 

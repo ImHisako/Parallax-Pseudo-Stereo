@@ -48,4 +48,8 @@ Le [misure della fase 11](ottimizzazione.md) comprendono DFT di riferimento e pr
 - Il job Linux usa [uno script Lua](../Tests/Ardour.lua) per inserire il VST3 sul master stereo di una sessione Ardour a 48 kHz con backend Dummy. Richiama Synth Pad e verifica Motion al 48% anche alla riapertura. In riproduzione verifica che il parametro Output Gain del VST3 segua due livelli di una curva di automazione. Salva e riapre la sessione, poi controlla Width, il primo nodo di Draw e la curva di Output Gain. La prova è automatica, senza finestra della DAW né ingresso fisico.
 - Nella pagina di un'esecuzione, **Artifacts** contiene gli archivi Windows dei job riusciti per 14 giorni. Estrarre lo ZIP di Release. Per Equalizer APO x64 il file destinato al filtro VST è `VST2/Parallax.dll`. Per gli host VST3 usare l'intera cartella `VST3/Parallax.vst3`. Per avviare l'applicazione autonoma usare `Standalone/Parallax.exe`. Sono build di sviluppo senza firma di distribuzione.
 
-Il monitoraggio in diretta e la compatibilità con Equalizer APO richiedono ancora una prova sul sistema di destinazione.
+## Pubblicazione su GitHub
+
+Per una release aggiorna la versione del progetto in CMake, le note in `CHANGELOG.md` e i riferimenti nella documentazione. Il job Windows Release prepara i due ZIP e i checksum con [package.py](../.github/scripts/package.py). Gli archivi contengono i binari provati da CTest e le licenze. Il driver sperimentale, gli strumenti di misura e le build Debug restano negli artefatti di sviluppo.
+
+Dopo il completamento positivo della build su `main`, pubblica un tag `vX.Y.Z` sullo stesso commit entro i 14 giorni di conservazione degli artefatti. Il [workflow di release](../.github/workflows/release.yml) controlla il commit, la versione e le somme SHA-256 prima di allegare gli ZIP alla release. La pubblicazione usa il pacchetto già testato senza ricompilare.
