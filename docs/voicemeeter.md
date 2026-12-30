@@ -1,6 +1,6 @@
 # Parallax su Voicemeeter Banana B1 e B2
 
-Il percorso della voce è **Razer Seiren V2 Pro → ingresso hardware di Voicemeeter Banana → B1 oppure B2 → Equalizer APO con Parallax.dll → Discord**.
+Il percorso della voce è **Microfono usato → ingresso hardware di Voicemeeter Banana → B1 oppure B2 → Equalizer APO con Parallax.dll → Discord**.
 
 Voicemeeter rimane in esecuzione per acquisire il microfono. Equalizer APO applica il VST2 al dispositivo di registrazione di Windows. Puoi chiudere entrambi gli editor dopo aver salvato. L'unico binario Parallax da usare è `Parallax.dll` x64. I due file di testo sono configurazioni facoltative. Lascia disattivato **Ascolta il dispositivo**. Non occorrono Parallax Mic, il driver Parallax, VB-CABLE o la modalità test.
 
@@ -8,9 +8,9 @@ Voicemeeter rimane in esecuzione per acquisire il microfono. Equalizer APO appli
 
 Per usare [Voicemeeter Banana](https://vb-audio.com/Voicemeeter/banana.htm) solo per la voce, lascia vuota la selezione **Hardware Out → A1** in alto a destra. Se è già assegnata, usa **Remove Device Selection**. Le versioni recenti di Banana usano il [clock interno](https://voicemeeter.com/voicemeeter-updates-february-2024/) e Windows può continuare a inviare l’audio del PC direttamente alle cuffie.
 
-Nella prima colonna **Stereo Input 1** seleziona **Microphone (Razer Seiren V2 Pro)**. Prova WDM e, se il nome resta rosso, riseleziona il Razer nella sezione MME e usa **Menu → Restart Audio Engine**. Centra il pan e attiva **Mono** e il solo pulsante **B1** oppure **B2** fra le destinazioni. Sul master del bus scelto lascia **Normal mode**, con **Mono** e **Mute** spenti. Parlando devono muoversi gli indicatori della prima colonna e del bus.
+Nella prima colonna **Stereo Input 1** seleziona il **microfono usato** cercando il nome che compare in Windows. Prova prima WDM. Se il nome resta rosso, seleziona lo stesso microfono nella sezione MME e usa **Menu → Restart Audio Engine**. Centra il pan e attiva **Mono** e il solo pulsante **B1** oppure **B2** fra le destinazioni. Sul master del bus scelto lascia **Normal mode**, con **Mono** e **Mute** spenti. Parlando devono muoversi gli indicatori della prima colonna e del bus.
 
-Riserva il bus scelto alla voce. Disattiva il suo pulsante sulle altre strisce, soprattutto su quella da cui ascolti Discord. Per evitare il ritorno in cuffia puoi spegnere A1 sulla sola striscia del Razer. Per interrompere la trasmissione spegni il pulsante B1 o B2 sul microfono, oppure usa Mute in Discord.
+Riserva il bus scelto alla voce. Disattiva il suo pulsante sulle altre strisce, soprattutto su quella da cui ascolti Discord. Per evitare il ritorno in cuffia puoi spegnere A1 sulla sola striscia del microfono. Per interrompere la trasmissione spegni il pulsante B1 o B2 sul microfono, oppure usa Mute in Discord.
 
 | Pulsante sulla striscia | Dispositivo di registrazione Windows e ingresso Discord | Profilo |
 | --- | --- | --- |
@@ -22,7 +22,7 @@ Con i [nomi delle versioni recenti](https://voicemeeter.com/quick-tips-voicemeet
 ## 2. Attiva il filtro di registrazione
 
 1. A editor chiusi copia la nuova DLL nella cartella `VSTPlugins` dell'installazione di Equalizer APO x64. Il percorso abituale è `C:\Program Files\EqualizerAPO\VSTPlugins\Parallax.dll`. Se hai già una DLL con quel nome, conserva una copia della vecchia versione fuori da questa cartella.
-2. Nel Device Selector di Equalizer APO cerca il bus sotto **Capture devices / Dispositivi di registrazione**. Attiva l'APO su quel dispositivo e segui le indicazioni di Windows. Le voci Output A1, A2 e A3 dell'integrazione hardware sono destinate alle uscite di ascolto. Evita di applicare il pan anche lì o sul Razer. Se B1 o B2 non è disponibile per gli effetti di acquisizione, questa procedura non può garantire il passaggio attraverso il plugin.
+2. Nel Device Selector di Equalizer APO cerca il bus sotto **Capture devices / Dispositivi di registrazione**. Attiva l'APO su quel dispositivo e segui le indicazioni di Windows. Le voci Output A1, A2 e A3 dell'integrazione hardware sono destinate alle uscite di ascolto. Evita di applicare il pan anche lì o sul microfono fisico. Se B1 o B2 non è disponibile per gli effetti di acquisizione, questa procedura non può garantire il passaggio attraverso il plugin.
 3. Usa due canali a 48 kHz se disponibili. La configurazione richiede almeno due canali in ingresso e in uscita e agisce sulla coppia L/R. In presenza di più canali lascia gli altri liberi. Se un'app richiede audio grezzo o mono, l'APO può essere saltato o il movimento può sparire.
 4. Copia il profilo scelto nella cartella `config` di Equalizer APO. Nell'editor di configurazione inserisci un solo comando **Include** per quel file all'inizio della configurazione principale, prima di eventuali restrizioni per dispositivo. Per esempio usa `Include: Parallax-B1.txt`. Salva. Evita di sostituire l'intero `config.txt` o di aggiungere un secondo filtro Parallax. I profili usano i comandi [Device, Stage, If e Channel](https://sourceforge.net/p/equalizerapo/wiki/Configuration%20reference/).
 
