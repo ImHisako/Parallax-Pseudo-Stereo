@@ -1,4 +1,5 @@
 #include "Source/PluginProcessor.h"
+#include <complex>
 #include <iostream>
 #include <stdexcept>
 
@@ -238,6 +239,60 @@ namespace
         }
     }
 
+    // Il tono superiore mantiene aperta la sonda. Includere le bande laterali
+    // dell'orbita: misurare soltanto la riga a 60 Hz nasconderebbe il moto.
+    void mixedBass(int rate)
+    {
+        for (int mode = 0; mode < 5; ++mode)
+        {
+            p::PseudoStereo engine;
+            engine.prepare(rate);
+            p::Controls c;
+            c.spatial = mode < 2;
+            c.azimuthDeg = 70;
+            c.orbit = mode == 1;
+            c.rateHz = c.scene.speed = 1;
+            c.scene.enabled = mode == 2 || mode == 3;
+            if (mode == 4)
+            {
+                c.scene.multi = p::Ensemble::chaos;
+                c.scene.voices = 8;
+                for (int i = 0; i < p::maxCopies; ++i)
+                    c.scene.copies[size_t(i)] = {0, 0, 1, 0.4f, float(13 * i), float(2 * i - 7)};
+            }
+            c.scene.path = 1;
+            if (mode == 3) c.scene.rotation = p::Rotation::infinite;
+            c.scene.acceleration = 4;
+            using Bin = std::complex<double>;
+            std::array<Bin, 21> step, oscillator, side {};
+            for (size_t j = 0; j < step.size(); ++j)
+            {
+                step[j] = std::polar(1.0, tau * (50 + j) / rate);
+                oscillator[j] = 1;
+            }
+            Bin mid {};
+            for (int i = 0; i < 2 * rate; ++i)
+            {
+                const double t = tau * i / rate;
+                const float x = float(0.1 * (std::sin(60*t) + std::sin(1000*t)));
+                const auto y = engine.process({x,x}, c, false);
+                if (i < rate) continue;
+                mid += oscillator[10] * (0.5 * (y.left + y.right));
+                for (size_t j = 0; j < side.size(); ++j)
+                {
+                    side[j] += oscillator[j] * (0.5 * (y.left - y.right));
+                    oscillator[j] *= step[j];
+                }
+            }
+            double power = 0;
+            for (auto v : side) power += std::norm(v);
+            require(std::abs(std::abs(mid) / rate - 0.05) < 0.0005, "Fondamentale mono alterata");
+            require(power < 0.001 * std::norm(mid), "Bass Mono con segnale misto");
+            std::cout << "MIXED_BASS rate=" << rate << " mode=" << mode
+                      << " dB=" << 10 * std::log10(power / std::norm(mid)) << '\n';
+        }
+    }
+
     void directionAndProtection()
     {
         p::Controls c;
@@ -299,6 +354,7 @@ int main()
         for (int rate : { 44100, 48000, 96000, 192000 })
         {
             paths(rate);
+            mixedBass(rate);
             compareTrajectory(rate);
             compareDecoder(rate);
             buses(rate);

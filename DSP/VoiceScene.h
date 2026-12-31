@@ -1,5 +1,8 @@
 #pragma once
 #include "Spatial.h"
+#include "Rotation.h"
+#include "MultiVoice.h"
+#include "VoiceBatch.h"
 #include "Simd.h"
 
 namespace parallax
@@ -175,11 +178,11 @@ namespace parallax
     };
 
     inline VoicePoint scenePosition(const SceneControls& s, float turn, const Expression& e,
-                                    const std::array<float, 8>& curve) noexcept
+                                    const std::array<float, 8>& curve, const VoicePoint* rotated = nullptr) noexcept
     {
-        auto p = s.main;
+        auto p = rotated ? *rotated : s.main;
         const float angle = 6.283185307f * turn;
-        switch (s.path)
+        switch (rotated ? 0 : s.path)
         {
             case 1: p.az += 360 * turn; break;
             case 2: p.az += 85 * std::sin(angle); p.el += 38 * std::sin(2 * angle); break;
@@ -205,7 +208,7 @@ namespace parallax
         // Riduci i movimenti nei silenzi e sulle consonanti esplosive.
         const float amount = s.reactive;
         const float active = std::min(1.0f, 4 * e.level);
-        const float home = s.main.az + amount * (active - 1) * s.main.az;
+        const float home = rotated ? s.main.az : s.main.az + amount * (active - 1) * s.main.az;
         p.az += home - s.main.az + amount * (80 * s.toneDrive * e.brightness
                   + 55 * s.levelDrive * e.level * std::sin(angle)) * (1 - 0.6f * e.rhythm);
         p.el += amount * 70 * s.pitchDrive * e.pitch;
@@ -223,6 +226,7 @@ namespace parallax
             Direction position {}, target {};
             float distance = 1, targetDistance = 1, low = 0, spin = 0, air = 0, targetAir = 0;
             float grain = 0, drift = 0, shifted = 0, delay = 0;
+            float weight = 0, targetWeight = 0;
             float lastPitch = 100, lastAz = 10000, lastEl = 10000;
             FractionalTap earDelay;
             float tint = 0, nearGain = 1, farGain = 1, lowGain = 0, airGain = 0;
@@ -234,6 +238,7 @@ namespace parallax
                 lastAz = lastEl = 10000;
                 lastPitch = 100;
                 spin = grain = low = drift = shifted = delay = 0;
+                weight = targetWeight = 0;
                 stationary = false;
             }
 
@@ -247,6 +252,11 @@ namespace parallax
                     const float h = std::cos(rad * p.el);
                     target = { h * std::cos(rad * p.az), h * std::sin(rad * p.az), std::sin(rad * p.el) };
                 }
+                setDistance(p, first, fs);
+            }
+
+            void setDistance(VoicePoint p, bool first, float fs) noexcept
+            {
                 targetDistance = p.distance;
                 targetAir = p.distance / (1 + p.distance);
                 if (first)
@@ -308,7 +318,7 @@ namespace parallax
             follower.prepare(rate);
             bass.prepare(rate);
             guard.prepare(rate);
-            // Un solo anello per le tre copie, le dissolvenze e le riflessioni.
+            // Un solo anello per tutte le copie, le dissolvenze e le riflessioni.
             size_t length = 2;
             while (length < rate * 0.46 + 4) length *= 2;
             ring.assign(length, 0);
@@ -341,6 +351,13 @@ namespace parallax
             active = false;
             counter = cursor = valid = 0;
             phase = 0;
+            rotation.reset();
+            ensemble.reset();
+            rendering = 0;
+           #if PARALLAX_HAS_SSE2
+            packed = 0;
+            fixedTaps = false;
+           #endif
             expression = {};
             bass.reset();
             follower.reset();
@@ -350,8 +367,50 @@ namespace parallax
             for (auto& obj : sources) obj.reset();
         }
 
-        const Direction& direction(size_t i) const noexcept { return sources[i].position; }
-        float distance(size_t i) const noexcept { return sources[i].distance; }
+        Direction direction(size_t i) const noexcept
+        {
+           #if PARALLAX_HAS_SSE2
+            if (i && i <= packed) return batch[(i-1)/4].direction((i-1)%4);
+           #endif
+            return sources[i].position;
+        }
+
+        float distance(size_t i) const noexcept
+        {
+           #if PARALLAX_HAS_SSE2
+            if (i && i <= packed) return batch[(i-1)/4].distance((i-1)%4);
+           #endif
+            return sources[i].distance;
+        }
+
+        // Valida solo per il percorso a controlli costanti. Le rampe di
+        // intonazione e ritardo continuano a usare il traspositore completo.
+        void beginBlock(const SceneControls& s) noexcept
+        {
+           #if PARALLAX_HAS_SSE2
+            if (! packed || valid <= mask || s.copyCount() != int(packed)) return;
+            movingTaps = 0;
+            for (size_t i = 0; i < packed; ++i)
+            {
+                const auto& p = s.copies[i];
+                const auto& obj = sources[i+1];
+                if (p.level <= 0 || p.semitones != 0 || obj.shifted != 0 || obj.delay != p.delayMs * (0.001f * fs))
+                    moving[movingTaps++] = i;
+                taps[i] = FractionalTap(obj.delay);
+            }
+            // Con molte trasposizioni conviene un solo passaggio generale.
+            fixedTaps = movingTaps <= packed / 2;
+           #else
+            (void) s;
+           #endif
+        }
+
+        void endBlock() noexcept
+        {
+           #if PARALLAX_HAS_SSE2
+            fixedTaps = false;
+           #endif
+        }
 
         template<bool full = false>
         SpatialDelta process(float mid, const Controls& c, float mainWeight, float attack) noexcept
@@ -364,43 +423,10 @@ namespace parallax
             ring[cursor] = signal;
             if (valid <= mask) ++valid;
             const bool main = full || mainWeight > 0;
-            const bool copies = full || s.objects > 0;
+            const float amount = std::max(s.objects, s.multiWeight());
+            const bool copies = full || amount > 0;
             if (counter == 0 || playing != main || copying != copies)
-            {
-                expression = full || s.reactive > 0 ? follower.read(interval) : Expression {};
-                if (main)
-                {
-                    const auto p = scenePosition(s, phase, expression, c.curve);
-                    sources[0].aim(p, ! playing, fs);
-                    if (full || s.path || s.reactive > 0)
-                        advance(phase, s.speed * (1 + s.reactive * s.pulseDrive * expression.rhythm));
-                    else phase = 0;
-                }
-                else if (playing) { primary.reset(); sources[0].reset(); phase = 0; }
-                if (! copies && copying)
-                {
-                    reflections.reset();
-                    for (size_t i = 1; i < sources.size(); ++i) sources[i].reset();
-                }
-                for (size_t i = 0; copies && i < s.copies.size(); ++i)
-                {
-                    auto point = s.copies[i];
-                    auto& obj = sources[i + 1];
-                    if (point.spin == 0) obj.spin = 0;
-                    point.az += obj.spin * 360;
-                    obj.aim(point, ! copying, fs);
-                    obj.cacheEar(earSamples);
-                    advance(obj.spin, point.spin);
-                    if (obj.lastPitch != point.semitones)
-                    {
-                        obj.lastPitch = point.semitones;
-                        obj.drift = (1 - std::exp2(point.semitones / 12)) / window;
-                    }
-                }
-                playing = main;
-                copying = copies;
-                active = true;
-            }
+                updatePositions<full>(c, main, copies);
             counter = (counter + 1) & (interval - 1);
             SpatialDelta result {};
             if (main)
@@ -418,45 +444,192 @@ namespace parallax
             }
             if (copies)
             {
-                // Una sola storia interaurale a tre canali. Per le copie si
-                // usa un modello ridotto di ritardo, ombra e altezza.
-                EarHistory<3>::Frame voices;
-                for (size_t i = 0; i < s.copies.size(); ++i)
-                {
-                    auto& obj = sources[i + 1];
-                    const auto& p = s.copies[i];
-                    const auto v = p.level > 0 ? transpose(obj, p) : 0;
-                    if (! obj.stationary)
-                    {
-                        obj.move(slew);
-                        obj.updateEar(earSamples);
-                    }
-                    obj.low += obj.lowGain * (v - obj.low);
-                    voices[i] = p.level * (obj.low * obj.airGain + obj.tint * (v - obj.low));
-                }
-                reflections.push(voices);
-                float common = 0, lateral = 0;
-                for (size_t i = 0; i < voices.size(); ++i)
-                {
-                    const auto& obj = sources[i+1];
-                    const float farEar = reflections.read(obj.earDelay, i) * obj.farGain;
-                    const float nearEar = voices[i] * obj.nearGain;
-                    lateral += obj.position.y < 0 ? farEar - nearEar : nearEar - farEar;
-                    common += nearEar + farEar;
-                }
-                result.side += 0.25f * s.objects * lateral;
-                result.mid += 0.25f * s.objects * (1 - 0.98f * c.monoSafe) * common;
+                const float midGain = 1 - (0.98f + 0.02f * s.multiWeight()) * c.monoSafe;
+                float lateral = 0, common = 0;
+               #if PARALLAX_HAS_SSE2
+                if (packed == 8) renderBatch<8>(s, midGain != 0, lateral, common);
+                else if (packed == 4) renderBatch<4>(s, midGain != 0, lateral, common);
+                else
+               #endif
+                    renderCopies(s, lateral, common);
+                result.side += 0.25f * amount * lateral;
+                result.mid += 0.25f * amount * midGain * common;
             }
             return result;
         }
 
     private:
+        template<bool full>
+        void updatePositions(const Controls& c, bool main, bool copies) noexcept
+        {
+            const auto& s = c.scene;
+            expression = full || s.reactive > 0 ? follower.read(interval) : Expression {};
+            if (main)
+            {
+                const float speed = s.speed * (1 + s.reactive * s.pulseDrive * expression.rhythm);
+                const bool original = s.rotation == Rotation::original;
+                const auto point = original ? s.main : rotation.next(s, speed, interval / double(fs));
+                const auto p = scenePosition(s, phase, expression, c.curve, original ? nullptr : &point);
+                if (original) rotation.track(p.az);
+                sources[0].aim(p, ! playing, fs);
+                if (full || s.path || s.reactive > 0 || ! original)
+                    advance(phase, speed);
+                else phase = 0;
+            }
+            else if (playing) { primary.reset(); sources[0].reset(); rotation.reset(); phase = 0; }
+            const int wanted = copies ? s.copyCount() : 0;
+           #if PARALLAX_HAS_SSE2
+            // Prima di una dissolvenza riconsegna al ramo scalare lo
+            // stato esatto dell'ultimo campione, incluse le code dei filtri.
+            if (packed && packed != size_t(wanted))
+            {
+                for (size_t j = 0; j < packed; j += 4)
+                    batch[j/4].store(&sources[j+1]);
+                packed = 0;
+            }
+           #endif
+            if (! copies && copying)
+            {
+                reflections.reset();
+                rendering = 0;
+                for (size_t i = 1; i < sources.size(); ++i) sources[i].reset();
+            }
+            const bool grouped = copies && s.multi != Ensemble::off;
+            if (! grouped) ensemble.reset();
+            const float scale = wanted > 3 ? std::sqrt(3.0f / float(wanted)) : 1.0f;
+            // Le copie in uscita completano la rampa prima di smettere di leggere.
+            while (rendering > wanted && sources[size_t(rendering)].weight == 0)
+                sources[size_t(rendering--)].reset();
+            rendering = std::max(rendering, wanted);
+           #if PARALLAX_HAS_SSE2
+            bool ready = wanted > 0 && wanted == rendering && wanted % 4 == 0;
+           #endif
+            for (int k = 0; k < rendering; ++k)
+            {
+                const auto i = size_t(k);
+                auto point = s.copies[i];
+                auto& obj = sources[i + 1];
+                obj.targetWeight = k < wanted ? scale : 0;
+                if (! copying) obj.weight = obj.targetWeight;
+                if (k >= wanted) continue;
+                if (grouped)
+                {
+                    const auto pos = ensemble.position(c, k);
+                    obj.target = pos.direction;
+                    obj.lastAz = 10000;
+                    point.distance = pos.distance;
+                    obj.setDistance(point, ! copying || obj.weight == 0, fs);
+                }
+                else
+                {
+                    if (point.spin == 0) obj.spin = 0;
+                    point.az += obj.spin * 360;
+                    obj.aim(point, ! copying || obj.weight == 0, fs);
+                    advance(obj.spin, point.spin);
+                }
+               #if PARALLAX_HAS_SSE2
+                ready = ready && obj.weight == scale;
+                if (! packed)
+               #endif
+                    obj.cacheEar(earSamples);
+                if (obj.lastPitch != point.semitones)
+                {
+                    obj.lastPitch = point.semitones;
+                    obj.drift = (1 - std::exp2(point.semitones / 12)) / window;
+                }
+            }
+           #if PARALLAX_HAS_SSE2
+            if (ready)
+            {
+                for (int j = 0; j < wanted; j += 4)
+                    batch[size_t(j/4)].load(&sources[size_t(j+1)], packed == 0);
+                packed = size_t(wanted);
+            }
+           #endif
+            if (grouped) ensemble.advance(s, interval / double(fs));
+            playing = main;
+            copying = copies;
+            active = true;
+        }
+
+       #if PARALLAX_HAS_SSE2
+        template<size_t size>
+        void renderBatch(const SceneControls& s, bool needMid, float& lateral, float& common) noexcept
+        {
+            EarHistory<maxCopies>::Frame input, voices {};
+            if (fixedTaps)
+            {
+                for (size_t i = 0; i < size; ++i)
+                {
+                    const auto t = taps[i];
+                    const auto pos = cursor - size_t(t.whole);
+                    const float a = ring[pos & mask], b = ring[(pos-1) & mask];
+                    input[i] = a + t.fraction * (b - a);
+                }
+                for (size_t k = 0; k < movingTaps; ++k)
+                {
+                    const auto i = moving[k];
+                    const auto& p = s.copies[i];
+                    input[i] = p.level > 0 ? transpose(sources[i+1], p) : 0;
+                }
+            }
+            else
+            {
+                for (size_t i = 0; i < size; ++i)
+                {
+                    const auto& p = s.copies[i];
+                    input[i] = p.level > 0 ? transpose(sources[i+1], p) : 0;
+                }
+            }
+            for (size_t j = 0; j < size; j += 4)
+                batch[j/4].filter(&input[j], &s.copies[j], slew, &voices[j]);
+            reflections.push(voices);
+            for (size_t j = 0; j < size; j += 4)
+                batch[j/4].mix(reflections, earSamples, j, sources[1].weight, needMid, lateral, common);
+        }
+       #endif
+
+        void renderCopies(const SceneControls& s, float& lateral, float& common) noexcept
+        {
+            // Storia interaurale condivisa. Azzerare anche i canali inattivi.
+            EarHistory<maxCopies>::Frame voices {};
+            for (int k = 0; k < rendering; ++k)
+            {
+                const auto i = size_t(k);
+                auto& obj = sources[i + 1];
+                const auto& p = s.copies[i];
+                const auto v = p.level > 0 ? transpose(obj, p) : 0;
+                if (! obj.stationary)
+                {
+                    obj.move(slew);
+                    obj.updateEar(earSamples);
+                }
+                obj.low += obj.lowGain * (v - obj.low);
+                if (obj.weight != obj.targetWeight)
+                    obj.weight += std::clamp(obj.targetWeight - obj.weight, -slew, slew);
+                voices[i] = p.level * (obj.low * obj.airGain + obj.tint * (v - obj.low));
+            }
+            reflections.push(voices);
+            for (int k = 0; k < rendering; ++k)
+            {
+                const auto i = size_t(k);
+                const auto& obj = sources[i+1];
+                const float farEar = reflections.read(obj.earDelay, i) * obj.farGain;
+                const float nearEar = voices[i] * obj.nearGain;
+                lateral += obj.weight * (obj.position.y < 0 ? farEar - nearEar : nearEar - farEar);
+                common += obj.weight * (nearEar + farEar);
+            }
+        }
+
         void advance(float& turn, float speed) const noexcept
         {
             turn += speed * interval / fs;
             turn -= std::floor(turn);
         }
 
+       #if defined(_MSC_VER)
+        __forceinline
+       #endif
         float tap(FractionalTap delay) const noexcept
         {
             const size_t n = size_t(delay.whole);
@@ -491,10 +664,21 @@ namespace parallax
         }
 
         static constexpr int interval = 32;
-        std::array<Source, 4> sources;
+        std::array<Source, 1 + maxCopies> sources;
+       #if PARALLAX_HAS_SSE2
+        std::array<VoiceBatch, maxCopies/4> batch;
+        size_t packed = 0;
+        std::array<FractionalTap, maxCopies> taps;
+        std::array<size_t, maxCopies> moving {};
+        size_t movingTaps = 0;
+        bool fixedTaps = false;
+       #endif
+        MultiVoice ensemble;
+        int rendering = 0;
         Hrtf primary;
-        EarHistory<3> reflections;
+        EarHistory<maxCopies> reflections;
         VoiceFollower follower;
+        SceneRotation rotation;
         Expression expression;
         SpatialBass bass;
         SmartGuard guard;

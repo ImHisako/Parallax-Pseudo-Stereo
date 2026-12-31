@@ -2,9 +2,21 @@
 
 ## Scena 3D
 
-Premi **Scena 3D** accanto a **Live / I/O**. Aprire e chiudere la mappa lascia invariato il suono. La [guida alla scena](scena-3d.md) spiega come trascinare la voce, creare tre copie indipendenti e attivare o disattivare il movimento controllato dalla voce.
+Premi **Scena 3D** accanto a **Live / I/O**. Aprire e chiudere la mappa lascia invariato il suono. La [guida alla scena](scena-3d.md) spiega come trascinare la voce, creare tre copie indipendenti o attivare fino a otto copie con [Multi-Voice](scena-3d.md#multi-voice-spatial-engine) e attivare o disattivare il movimento controllato dalla voce.
 
 Alla riapertura di una sessione VST3 il programma di fabbrica può precedere lo stato personalizzato. Durante l'attivazione Parallax legge il programma in sospeso senza notificare valori provvisori all'host. Un salvataggio prima del primo blocco include quei valori nella copia dello stato. Se arriva lo stato della sessione, le modifiche salvate hanno la precedenza.
+
+## Calibrazione vocale
+
+Apri **Assistente → Calibra voce → Avvia analisi** con il microfono già collegato all'ingresso del plugin. Parla per quattro secondi al volume abituale. Il pannello mostra la progressione sui campioni ricevuti. Se rimane allo 0%, verifica che l'host stia inviando audio. In Parallax Mic usa l'elaborazione locale. In Bridge il microfono passa direttamente al dispositivo di uscita.
+
+Leggi i cinque suggerimenti, poi scegli **Applica suggerimenti**, **Ripeti analisi** o **Annulla**. Puoi annullare l'applicazione con un unico gesto. La calibrazione mantiene Mix, Output Gain, pan e traiettoria. Con Voce 3D, Movimento vocale o Multi-Voice a velocità comune, propone una velocità da 0,09 a 0,32 Hz per la voce principale e le copie sincronizzate. Negli altri casi propone Movimento, che agisce nello stereo classico. Per ascoltare tutte le modifiche parti da Init in Stereo oppure scegli un'orbita in Scena 3D. Disattiva Posizione fissa e Pan automatico se hanno la precedenza.
+
+Il processore misura l'ingresso prima degli effetti, sul mono o sulla media dei due canali. Non registra audio. Usa 200 finestre da 20 ms e richiede almeno un secondo complessivo sopra −50 dBFS RMS, esclusa la componente continua. Se un canale raggiunge il fondo scala o contiene campioni non finiti, interrompe l'analisi e chiede una nuova prova.
+
+Le regole usano energia alle basse frequenze, brillantezza e rapporto tra picco e livello RMS. Una voce ricca di basse alza Bassi mono. Consonanti marcate e attacchi forti aumentano la protezione dei transienti e riducono larghezza e movimento. La protezione mono è sempre consigliata. Le misure includono rumore e altre sorgenti eventualmente presenti. Conviene parlare da soli su una traccia isolata.
+
+Il calcolo continua a editor chiuso, con ingresso mono o stereo e uscita stereo. Reset o cambio di frequenza annullano l'analisi. I preset conservano solo i parametri applicati.
 
 ## Posizione della voce
 
@@ -26,7 +38,7 @@ I nomi dei preset di fabbrica e dei parametri esposti alla DAW rimangono invaria
 
 Il selettore dei preset apre una lista interna all'editor. Un secondo clic su **Personalizzato**, sul nome del preset o sulla freccia chiude la lista lasciando intatte le regolazioni e la cronologia. Un clic su una riga applica subito i parametri. Puoi usare le frecce e Invio per scegliere o Esc per chiudere. Il motore mantiene le rampe di transizione per evitare click. Il test `editor_presets` misura 128 selezioni dalla chiamata della riga all'aggiornamento dei parametri, esclusi il mouse fisico e il ridisegno.
 
-Il menu in alto contiene Init e i sette [preset di fabbrica](../Presets/Factory.xml). Con Init si torna ai valori iniziali. Quando i controlli differiscono da quelli di fabbrica il menu indica Personalizzato. Apri e Salva gestiscono un file XML v6 con tutti gli 80 parametri, compresi i [controlli spaziali](spaziale.md). I preset v1–v5 si aprono con i quattro interruttori della nuova scena spenti. I preset v1–v4 si aprono con Posizione fissa disattivata. I preset v1, v2 e v3 inizializzano i nuovi parametri [Live / I/O](live.md) ai valori di fabbrica. I preset v1 e v2 si aprono in Stereo. I preset v1 recuperano anche [Full Auto Pan](microfono.md) spento. I valori vengono controllati prima di applicare il file. I messaggi di stato appaiono sotto Acquisisci riferimento.
+Il menu in alto contiene Init e i sette [preset di fabbrica](../Presets/Factory.xml). Con Init si torna ai valori iniziali. Quando i controlli differiscono da quelli di fabbrica il menu indica Personalizzato. Apri e Salva gestiscono un file XML v8 con tutti i 140 parametri, compresi i [controlli spaziali](spaziale.md). I preset v1–v7 si aprono con Multi-Voice spento. I preset v1–v6 recuperano la rotazione Originale. I preset v1–v5 si aprono con i quattro interruttori della nuova scena spenti. I preset v1–v4 si aprono con Posizione fissa disattivata. I preset v1, v2 e v3 inizializzano i nuovi parametri [Live / I/O](live.md) ai valori di fabbrica. I preset v1 e v2 si aprono in Stereo. I preset v1 recuperano anche [Full Auto Pan](microfono.md) spento. I valori vengono controllati prima di applicare il file. I messaggi di stato appaiono sotto Acquisisci riferimento.
 
 All'apertura dell'editor le memorie A e B partono dalla regolazione corrente. Selezionare A, scegliere un preset e passare a B per ritrovare il punto di partenza. **A > B** copia A sopra B e azzera la cronologia della destinazione. Il verso dipende dalla memoria selezionata. Annulla e Ripeti conservano fino a 100 operazioni per ciascuna memoria. Un cambio di preset o un tratto disegnato sono una sola operazione. Si possono usare anche Ctrl+Z, Ctrl+Y e Ctrl+Maiusc+Z. La DAW salva i parametri attivi. Le memorie di confronto e le cronologie durano fino alla chiusura dell'editor.
 

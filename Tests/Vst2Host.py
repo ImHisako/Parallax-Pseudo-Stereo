@@ -100,6 +100,12 @@ def test_parameters(handle, effect, call):
     names.extend([b"AAz", b"AEl", b"ADst", b"AVol", b"ADly", b"ATune", b"ASpin"])
     names.extend([b"BAz", b"BEl", b"BDst", b"BVol", b"BDly", b"BTune", b"BSpin"])
     names.extend([b"CAz", b"CEl", b"CDst", b"CVol", b"CDly", b"CTune", b"CSpin"])
+    names.extend([b"RotMode", b"RotAcc", b"RotDir", b"Turns", b"RotGo"])
+    names.extend([b"Multi", b"Copies", b"MVSync", b"MVAuto"])
+    for letter in "DEFGH":
+        names.extend((letter + suffix).encode() for suffix in ("Az", "El", "Dst", "Vol", "Dly", "Tune", "Spin"))
+    for letter in "ABCDEFGH":
+        names.extend([(letter + "Tilt").encode(), (letter + "Path").encode()])
     assert effect.flags & 32 and effect.params == len(names)
     for i, expected in enumerate(names):
         name = c.create_string_buffer(8)

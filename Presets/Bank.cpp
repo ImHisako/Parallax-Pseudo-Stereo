@@ -109,7 +109,7 @@ namespace parallax
     juce::String Bank::encode(const Patch& values)
     {
         juce::XmlElement xml("ParallaxPreset");
-        xml.setAttribute("version", 6);
+        xml.setAttribute("version", 8);
         for (size_t i = 0; i < values.size(); ++i)
             xml.setAttribute(definitions[i].id, juce::String(values[i], 2));
         return xml.toString();
@@ -122,15 +122,16 @@ namespace parallax
         const auto xml = juce::parseXML(text);
         if (! xml || ! xml->hasTagName("ParallaxPreset")) return false;
         const auto version = xml->getStringAttribute("version");
-        if (version == "1" || version == "2" || version == "3" || version == "4" || version == "5")
+        if (version == "1" || version == "2" || version == "3" || version == "4" || version == "5" || version == "6" || version == "7")
         {
             const int expected = version == "1" ? fullAutoPan : version == "2" ? spatialMode
-                               : version == "3" ? neuralStereo : version == "4" ? fixedPan : sceneOn;
+                               : version == "3" ? neuralStereo : version == "4" ? fixedPan
+                               : version == "5" ? sceneOn : version == "6" ? rotationMode : multiMode;
             if (xml->getNumAttributes() != 1 + expected) return false;
             for (int i = expected; i < count; ++i)
                 xml->setAttribute(definitions[i].id, double(definitions[i].initial));
         }
-        else if (version != "6") return false;
+        else if (version != "8") return false;
         return parseValues(*xml, result, false);
     }
 }

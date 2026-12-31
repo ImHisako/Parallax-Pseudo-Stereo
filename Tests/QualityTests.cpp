@@ -37,7 +37,15 @@ namespace
         "objADist", "objALevel", "objADelay", "objAPitch", "objASpeed", "objBAz",
         "objBEl", "objBDist", "objBLevel", "objBDelay", "objBPitch", "objBSpeed",
         "objCAz", "objCEl", "objCDist", "objCLevel", "objCDelay", "objCPitch",
-        "objCSpeed"
+        "objCSpeed", "rotationMode", "rotationAccel", "rotationDirection", "rotationTurns", "rotationRestart",
+        "multiMode", "multiCount", "multiSync", "multiAuto",
+        "objDAz", "objDEl", "objDDist", "objDLevel", "objDDelay", "objDPitch", "objDSpeed",
+        "objEAz", "objEEl", "objEDist", "objELevel", "objEDelay", "objEPitch", "objESpeed",
+        "objFAz", "objFEl", "objFDist", "objFLevel", "objFDelay", "objFPitch", "objFSpeed",
+        "objGAz", "objGEl", "objGDist", "objGLevel", "objGDelay", "objGPitch", "objGSpeed",
+        "objHAz", "objHEl", "objHDist", "objHLevel", "objHDelay", "objHPitch", "objHSpeed",
+        "objATilt", "objAPath", "objBTilt", "objBPath", "objCTilt", "objCPath", "objDTilt", "objDPath",
+        "objETilt", "objEPath", "objFTilt", "objFPath", "objGTilt", "objGPath", "objHTilt", "objHPath"
     };
     static_assert(std::size(ids) == p::count);
 
@@ -96,7 +104,7 @@ namespace
         juce::MemoryBlock state;
         plugin.getStateInformation(state);
         const auto xml = juce::AudioProcessor::getXmlFromBinary(state.getData(), int(state.getSize()));
-        require(xml && xml->hasTagName("ParallaxState") && xml->getIntAttribute("version") == 8,
+        require(xml && xml->hasTagName("ParallaxState") && xml->getIntAttribute("version") == 10,
                 "Schema dello stato cambiato");
         reopened.setStateInformation(state.getData(), int(state.getSize()));
         const auto patch = reopened.bank.capture();
@@ -244,6 +252,50 @@ namespace
         }
     }
 
+    void calibration()
+    {
+        using Status = p::VoiceCalibration::Status;
+        p::VoiceCalibration analyzer;
+        for (int rate : {44100, 48000, 96000, 192000})
+        {
+            analyzer.prepare(rate);
+            std::array<float, 511> x {};
+            const auto collect = [&](float hz, float level)
+            {
+                analyzer.start();
+                for (int n = 0; n < rate*4;)
+                {
+                    const int count = std::min(rate*4 - n, n % 2 ? 128 : 511);
+                    for (int i = 0; i < count; ++i)
+                        x[i] = hz == 0 ? level : level * std::sin(float(6.283185307 * (i+n) * hz / rate));
+                    analyzer.process(x.data(), x.data(), count);
+                    n += count;
+                    if (n < rate*4) require(analyzer.status() == Status::listening, "Calibrazione anticipata");
+                }
+                return analyzer.status();
+            };
+            require(collect(0, 0) == Status::quiet && collect(0, 0.1f) == Status::quiet
+                    && collect(200, 0.0001f) == Status::quiet, "Calibrazione con silenzio, DC o ingresso debole");
+            require(collect(105, 0.1f) == Status::ready && analyzer.progress() == 1, "Analisi voce grave");
+            const auto dark = analyzer.suggestion();
+            require(collect(3000, 0.1f) == Status::ready, "Analisi brillante");
+            const auto bright = analyzer.suggestion();
+            require(dark.bass > bright.bass && dark.transient < bright.transient &&
+                    dark.width != bright.width && dark.motion > bright.motion, "Suggerimenti non personalizzati");
+            for (float v : { 1.f, -1.f, std::numeric_limits<float>::quiet_NaN() })
+            {
+                analyzer.start();
+                analyzer.process(&v, &v, 1);
+                require(analyzer.status() == Status::overload, "Ingresso saturo accettato");
+            }
+            analyzer.start();
+            analyzer.process(x.data(), x.data(), 511);
+            analyzer.cancel();
+            analyzer.process(x.data(), x.data(), 511);
+            require(analyzer.status() == Status::idle, "Analisi non annullata");
+        }
+    }
+
     void extremes()
     {
         ParallaxProcessor plugin;
@@ -305,6 +357,7 @@ int main()
         hostContract();
         layoutAndTransport();
         voicePosition();
+        calibration();
         extremes();
         std::cout << "QA_OK parameters=" << p::count << " rates=6 layouts=3 reset=ok extremes=ok denormals=ok\n";
     }

@@ -1,6 +1,6 @@
 # Parallax · Parametri e stato
 
-Il [motore adattivo](motore-adattivo.md) funziona anche a editor chiuso. La versione di sviluppo espone 80 parametri, mantenendo gli ID e l'ordine dei primi 43 della 1.2. Per il primo ascolto in Stereo lasciare Width al 100%, confrontare Mix a 0 e 100% e alzare Motion su una sorgente con armoniche alte. Con Mono Check si ascolta il centro su entrambi i canali.
+Il [motore adattivo](motore-adattivo.md) funziona anche a editor chiuso. Parallax 1.4.0 espone 140 parametri, mantenendo gli ID e l'ordine degli 80 della 1.3. Per il primo ascolto in Stereo lasciare Width al 100%, confrontare Mix a 0 e 100% e alzare Motion su una sorgente con armoniche alte. Con Mono Check si ascolta il centro su entrambi i canali.
 
 ## Identificatori e valori iniziali
 
@@ -53,6 +53,20 @@ L'indice serve agli host VST2. Gli ID di [Parameters.h](../Source/Parameters.h) 
 | 59–65 | Copia A | `objAAz`, `objAEl`, `objADist`, `objALevel`, `objADelay`, `objAPitch`, `objASpeed` | come la voce, poi 0…100%, 0…400 ms, ±12 semitoni, ±2 Hz | 65°, −12°, 1,3 m, 34%, 19 ms, −3, 0 Hz |
 | 66–72 | Copia B | stessi suffissi con prefisso `objB` | come A | −62°, 23°, 1,5 m, 30%, 32 ms, +4, 0 Hz |
 | 73–79 | Copia C | stessi suffissi con prefisso `objC` | come A | 142°, 10°, 2,4 m, 23%, 175 ms, 0, 0,13 Hz |
+| 80 | Rotation Mode | `rotationMode` | Originale, Percorso breve, Giro completo, Giri multipli, Orbita infinita, Boomerang, Vortice | Originale |
+| 81 | Rotation Acceleration | `rotationAccel` | 0,1…12 giri/s² | 1 |
+| 82 | Rotation Direction | `rotationDirection` | Antiorario, Orario | Antiorario |
+| 83 | Rotation Turns | `rotationTurns` | 2…8 | 3 |
+| 84 | Restart Rotation | `rotationRestart` | ogni cambio di stato riavvia i giri finiti | spento |
+| 85 | Multi-Voice Mode | `multiMode` | Spento, Double Orbit, Quad Orbit, Cross Orbit, Swarm, Black Hole, Voice Tornado, Mirror Motion, Chaos | Spento |
+| 86 | Number of copies | `multiCount` | 2…8 in Swarm, Black Hole, Voice Tornado e Chaos | 6 |
+| 87–88 | Velocità comune e distribuzione a 360° | `multiSync`, `multiAuto` | interruttori indipendenti | accesi |
+| 89–95 | Copia D | stessi suffissi di A con prefisso `objD` | come A | −145°, −15°, 1,6 m, 31%, 47 ms, 0, −0,18 Hz |
+| 96–102 | Copia E | prefisso `objE` | come A | −15°, 33°, 1,1 m, 27%, 56 ms, 0, 0,23 Hz |
+| 103–109 | Copia F | prefisso `objF` | come A | 110°, −26°, 1,8 m, 28%, 67 ms, 0, −0,28 Hz |
+| 110–116 | Copia G | prefisso `objG` | come A | −100°, 6°, 2,1 m, 25%, 78 ms, 0, 0,31 Hz |
+| 117–123 | Copia H | prefisso `objH` | come A | 28°, 17°, 1,4 m, 26%, 91 ms, 0, −0,12 Hz |
+| 124–139 | Inclinazione e percorso per copia A–H | coppie da `objATilt`, `objAPath` a `objHTilt`, `objHPath` | ±90° e Da modalità, Orbita, Otto, Spirale, Disegno | 0°, Da modalità |
 
 La [scena 3D](scena-3d.md) riutilizza gli otto punti della curva Draw. Tutti i nuovi parametri accettano automazione, A/B e OSC. Le posizioni animate sono transitorie e non scrivono automazione nell'host.
 
@@ -80,6 +94,6 @@ Ogni blocco acquisisce i valori atomici di JUCE. Il motore avanza le rampe per c
 
 ## Stato dell'istanza
 
-Lo stato `ParallaxState` versione 8 contiene gli 80 valori di `AudioProcessorValueTreeState`. Il salvataggio usa una copia dello stato. Il ripristino controlla versione, ID e valori prima di applicare l'intero insieme. Le sessioni in versione 1, 2, 3, 4, 5, 6 o 7 recuperano rispettivamente gli 11, 27, 30, 33, 36, 41 o 43 valori originali e inizializzano gli altri ai valori di fabbrica. Uno stato vuoto della fase 3 lascia invariati i valori correnti. La fase dell'orbita, la posizione di riproduzione, il BPM dell'host e le rampe in corso sono transitori.
+Lo stato `ParallaxState` versione 10 contiene i 140 valori di `AudioProcessorValueTreeState`. Il salvataggio usa una copia dello stato. Il ripristino controlla versione, ID e valori prima di applicare l'intero insieme. Le sessioni in versione 1, 2, 3, 4, 5, 6, 7, 8 o 9 recuperano rispettivamente gli 11, 27, 30, 33, 36, 41, 43, 80 o 85 valori originali e inizializzano gli altri ai valori di fabbrica. Uno stato vuoto della fase 3 lascia invariati i valori correnti. La fase dell'orbita, la posizione di riproduzione, il BPM dell'host e le rampe in corso sono transitori.
 
 La DLL VST2 scambia valori normalizzati e blocchi di stato con l'host. La versione VST3 usa il wrapper JUCE. La [suite di test](build.md) comprende un ripristino su una seconda istanza, una prova di automazione VST2 su Windows e la riproduzione di una curva VST3 nella DAW Ardour.

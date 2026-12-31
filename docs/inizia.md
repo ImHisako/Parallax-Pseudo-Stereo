@@ -12,6 +12,10 @@ Estrai tutto lo ZIP in una cartella. Se aggiorni una versione precedente, chiudi
 
 Apri [Scena 3D](scena-3d.md) accanto a **Live / I/O**. Disattiva **Posizione fissa** e usa le cuffie. Attiva **Movimento vocale** per controllare la voce con il parlato. Un secondo clic ferma la modulazione senza modificare gli altri interruttori. Attiva **Voice Object Engine** per aggiungere le copie A, B e C. Con **Protezione adattiva** limiti gli eccessi laterali in tre bande.
 
+Per sentire la voce da quattro direzioni, apri **Scena 3D → Multi-Voice** e scegli **Quad Orbit**. Per otto copie prova **Chaos** e imposta il numero di copie a otto. Seleziona **Spento** per tornare alla scena precedente. Per far girare la sola voce principale, attiva **Voce 3D** e scegli **Rotazione → Orbita infinita**.
+
+In **Assistente → Calibra voce** premi **Avvia analisi** e parla per quattro secondi. Leggi i suggerimenti per larghezza, movimento e protezioni. Premi **Applica suggerimenti** per usarli.
+
 ## Audio in cuffia dalla versione 1.1
 
 Nel pannello centrale seleziona **Spatial Mode**. Con **3D Binaural** posizioni la voce usando Azimuth ed Elevation. **4D Orbit** gira a quota fissa e **8D Orbit** varia anche l'altezza con Depth. Prova Rate a 0,25 Hz per un giro ogni quattro secondi. **Ambisonics** su uscita stereo riproduce la scena in cuffia. Per ascoltare di nuovo Full Auto Pan torna a **Stereo**.
@@ -27,7 +31,7 @@ Nell’archivio Voicemeeter la DLL e la cartella `Voicemeeter` sono nella radice
 5. In Discord scegli **Voicemeeter Out B1** come ingresso e le cuffie come uscita. Disattiva **Bypass System Audio Input Processing** nelle impostazioni vocali avanzate e rientra in chiamata. Il client deve trasmettere la voce in stereo.
 6. Lascia Banana attivo. Chiudi gli editor e parla per otto secondi. Chi ascolta in cuffia dovrebbe sentire la voce andare da destra a sinistra e tornare a destra ogni quattro secondi. Per fermare il movimento, disattiva Full Auto Pan nel filtro e salva.
 
-Per B2 usa il profilo e il dispositivo corrispondenti. Consulta la [guida dettagliata](https://github.com/ImHisako/Parallax-Pseudo-Stereo/blob/v1.3.0/docs/voicemeeter.md) per esportare le regolazioni dalla DLL.
+Per B2 usa il profilo e il dispositivo corrispondenti. Consulta la [guida dettagliata](https://github.com/ImHisako/Parallax-Pseudo-Stereo/blob/v1.4.0/docs/voicemeeter.md) per esportare le regolazioni dalla DLL.
 
 ## Altri percorsi nell’archivio completo
 

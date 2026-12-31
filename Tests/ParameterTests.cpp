@@ -76,7 +76,10 @@ namespace
                                  1, 1, 1, 1, 4, 0.65f, 66, 33, 62, 20,
                                  -30, 42, -55, 130, -25, 2.1f, 130, -30, 3.55f, 55,
                                  123, 5.5f, 0.45f, -120, 25, 4.2f, 28, 63, -7, -1.2f,
-                                 80, 40, 0.63f, 78, 400, 0, 1.3f };
+                                 80, 40, 0.63f, 78, 400, 0, 1.3f, 3, 5.2f, 1, 6, 1,
+                                 6, 8, 0, 0, 82, 20, 2, 55, 40, 5, 1, -70, -45, 1, 75, 38, 1, -1,
+                                 34, 57, 2, 35, 54, 4, 1, 11, 0, 3, 42, 75, 3, 1, 77, 5, 2, 36, 8, 5, 2,
+                                 30, 2, 22, 3, -54, 1, -11, 4, 25, 2, 7, 3, 61, 1, -5, 2 };
         static_assert(std::size(values) == p::count);
         for (int i = 0; i < p::count; ++i)
             change(source, static_cast<p::Key>(i), values[i]);
@@ -201,8 +204,29 @@ namespace
         for (int i = 0; i < p::count; ++i)
             require(near(restored.bank.capture()[i], i < p::sceneOn ? values[i] : p::definitions[i].initial),
                     "Migrazione v7 non riuscita");
-        change(restored, p::width, 33);
         xml->setAttribute("version", 8);
+        legacy = juce::ValueTree::fromXml(*xml);
+        for (int i = p::rotationMode; i < p::count; ++i)
+            legacy.removeChild(legacy.getChildWithProperty("id", p::definitions[i].id), nullptr);
+        juce::AudioProcessor::copyXmlToBinary(*legacy.createXml(), state);
+        change(restored, p::rotationMode, 6);
+        restored.setStateInformation(state.getData(), int(state.getSize()));
+        for (int i = 0; i < p::count; ++i)
+            require(near(restored.bank.capture()[i], i < p::rotationMode ? values[i] : p::definitions[i].initial),
+                    "Migrazione v8 non riuscita");
+        change(restored, p::width, 33);
+        xml->setAttribute("version", 9);
+        legacy = juce::ValueTree::fromXml(*xml);
+        for (int i = p::multiMode; i < p::count; ++i)
+            legacy.removeChild(legacy.getChildWithProperty("id", p::definitions[i].id), nullptr);
+        juce::AudioProcessor::copyXmlToBinary(*legacy.createXml(), state);
+        change(restored, p::multiMode, 8);
+        restored.setStateInformation(state.getData(), int(state.getSize()));
+        for (int i = 0; i < p::count; ++i)
+            require(near(restored.bank.capture()[i], i < p::multiMode ? values[i] : p::definitions[i].initial),
+                    "Migrazione v9 non riuscita");
+        change(restored, p::width, 33);
+        xml->setAttribute("version", 10);
         xml->getFirstChildElement()->setAttribute("value", "nan");
         invalid(*xml);
         xml->getFirstChildElement()->setAttribute("value", 999);
@@ -290,6 +314,77 @@ namespace
         require(near(advance(480).width, 1.75f), "Salto al cambio di bersaglio durante la rampa");
     }
 
+    void rearCrossing()
+    {
+        for (bool original : { true, false })
+        {
+            ParallaxProcessor instance;
+            change(instance, p::sceneOn, 1);
+            change(instance, p::mainAz, 179);
+            change(instance, p::rotationMode, original ? 0 : 1);
+            instance.setRateAndBufferSizeDetails(48000, 32);
+            instance.prepareToPlay(48000, 32);
+            instance.meters().start();
+            juce::AudioBuffer<float> block(2, 32);
+            block.clear();
+            juce::MidiBuffer midi;
+            instance.processBlock(block, midi);
+            change(instance, p::mainAz, -179);
+            float maxLateral = 0;
+            for (int i = 0; i < 450; ++i)
+            {
+                instance.processBlock(block, midi);
+                maxLateral = std::max(maxLateral, std::abs(instance.meters().scenePosition[1].load()));
+            }
+            require(instance.meters().scenePosition[1].load() < -0.015f, "Azimut finale errato");
+            require(original ? maxLateral > 0.4f : maxLateral < 0.02f, "Passaggio posteriore originale o breve");
+            instance.meters().stop();
+        }
+    }
+
+    void multiAutomation()
+    {
+        ParallaxProcessor instance;
+        instance.setRateAndBufferSizeDetails(48000, 128);
+        change(instance, p::multiCount, 8);
+        change(instance, p::multiMode, 8);
+        instance.prepareToPlay(48000, 128);
+        instance.meters().start();
+        juce::AudioBuffer<float> block(2, 128);
+        juce::MidiBuffer midi;
+        float previous = 0;
+        for (int n = 0; n < 800; ++n)
+        {
+            if (n == 180) change(instance, p::multiCount, 2);
+            if (n == 240) change(instance, p::multiCount, 8);
+            if (n == 310) change(instance, p::multiMode, 1);
+            if (n == 390) change(instance, p::multiMode, 6);
+            if (n == 500) change(instance, p::multiSync, 0);
+            if (n == 560) change(instance, p::objectEngine, 1);
+            if (n == 620) change(instance, p::multiMode, 0);
+            for (int i = 0; i < 128; ++i)
+                for (int ch = 0; ch < 2; ++ch)
+                    block.setSample(ch, i, 0.1f * std::sin((128*n+i) * 0.038f));
+            instance.processBlock(block, midi);
+            instance.meters().drain([](const auto&) {});
+            for (int i = 0; i < 128; ++i)
+            {
+                const float y = block.getSample(0, i);
+                require(std::abs(y-previous) < 0.018f, "Discontinuità durante cambio delle copie");
+                previous = y;
+            }
+            if (n == 170 || n == 230 || n == 300 || n == 380 || n == 550 || n == 799)
+            {
+                const bool eight = n == 170 || n == 300 || n == 550;
+                const auto& xyz = instance.meters().scenePosition;
+                const float h = std::abs(xyz[24].load()) + std::abs(xyz[25].load()) + std::abs(xyz[26].load());
+                require(eight ? h > 0.8f : h == 0, "Copia H non aggiornata");
+                if (n == 799) require(xyz[4].load() > 0.8f && xyz[7].load() < -0.7f, "Ripristino copie A e B");
+            }
+        }
+        instance.meters().stop();
+    }
+
     void audioRamp(double sampleRate, bool opposite)
     {
         ParallaxProcessor plugin;
@@ -335,6 +430,8 @@ int main()
         parametersAndEditor();
         stateRoundTrip();
         smoothingAndTempo();
+        rearCrossing();
+        multiAutomation();
         for (double rate : { 44100.0, 48000.0, 96000.0 })
         {
             audioRamp(rate, false);

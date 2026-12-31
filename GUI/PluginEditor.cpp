@@ -1,5 +1,6 @@
 #include "PluginEditor.h"
 #include "ScenePanel.h"
+#include "CalibrationPanel.h"
 #include "ParallaxArtwork.h"
 #include "Source/PluginProcessor.h"
 #include "Source/VST2/Voicemeeter.h"
@@ -330,6 +331,12 @@ ParallaxEditor::ParallaxEditor(ParallaxProcessor& owner, u::LanguagePreference& 
     status.setColour(juce::Label::textColourId, u::soft);
     addAndMakeVisible(status);
     addAndMakeVisible(meters);
+    calibration = std::make_unique<ParallaxCalibrationPanel>(owner.calibration, owner.bank, edits, styleButton);
+    addChildComponent(*calibration);
+    action(calibrate, "calibrate", [this] {
+        calibration->setVisible(true);
+        calibration->toFront(false);
+    });
     scenePanel = std::make_unique<ParallaxScenePanel>(owner.parameters, owner.meters(), edits, styleButton);
     for (int i = p::sceneOn; i < p::count; ++i)
     {
@@ -422,6 +429,9 @@ void ParallaxEditor::languageChanged(u::Language selected)
     pad.setLanguage(tr);
     meters.setLanguage(tr);
     scenePanel->setLanguage(tr);
+    calibration->setLanguage(tr);
+    describe(calibrate, tr("Calibra voce", "Calibrate voice"),
+             tr("Analizza quattro secondi di voce e suggerisci le regolazioni", "Voice Calibration · Analyse four seconds of voice"));
     describe(sceneButton, tr("Scena 3D", "3D Scene"), tr("Apri regia e sorgenti vocali", "Open the stage and voice objects"));
     for (const auto& row : rows)
     {
@@ -564,7 +574,8 @@ void ParallaxEditor::addParameter(p::Key key)
 {
     auto& state = plugin.parameters;
     const auto& d = p::definitions[key];
-    if (key == p::character || key == p::rateSync || key == p::shape || key == p::spatialMode || key == p::scenePath)
+    if (key == p::character || key == p::rateSync || key == p::shape || key == p::spatialMode || key == p::scenePath
+        || key == p::rotationMode || key == p::rotationDirection || key == p::multiMode || p::isCopyPath(key))
     {
         auto box = std::make_unique<juce::ComboBox>();
         box->addItemList(state.getParameter(d.id)->getAllValueStrings(), 1);
@@ -617,11 +628,14 @@ void ParallaxEditor::refresh()
     const int bed = out >= 6 ? out : 0;
     const bool foaOut = out == 4;
     const bool canPosition = ! foaIn && out == 2;
+    calibrate.setEnabled(canPosition);
+    if (! canPosition && calibration->isVisible()) calibration->dismiss();
+    if (calibration->isVisible()) calibration->updateRouting(patch);
     sceneButton.setEnabled(canPosition);
     if (! canPosition) scenePanel->setVisible(false);
     if (scenePanel->isVisible()) scenePanel->update(patch);
     sceneButton.setToggleState(canPosition && (patch[p::sceneOn] || patch[p::voiceMotion]
-                               || patch[p::objectEngine] || patch[p::smartGuard]), juce::dontSendNotification);
+                               || patch[p::multiMode] || patch[p::objectEngine] || patch[p::smartGuard]), juce::dontSendNotification);
     const bool hold = canPosition && patch[p::fixedPan] > 0;
     if (mode != selected || decode != foaIn || encode != foaOut || bedChannels != bed || fixed != hold)
     {
@@ -646,7 +660,9 @@ void ParallaxEditor::refresh()
         repaint();
     }
     const bool rotating = mode == 2 || mode == 3;
-    const bool fullPan = fixed || (! spatial && patch[p::fullAutoPan] > 0);
+    // Come nel DSP, Smart Guard da solo non prende il posto del pan.
+    const bool scenePosition = canPosition && (patch[p::sceneOn] || patch[p::voiceMotion] || patch[p::multiMode] || patch[p::objectEngine]);
+    const bool fullPan = fixed || (! spatial && ! scenePosition && patch[p::fullAutoPan] > 0);
     for (int i = 0; i < 3; ++i)
         positions[size_t(i)].setToggleState(fixed && patch[p::voicePan] == float((i - 1) * 100),
                                             juce::dontSendNotification);
@@ -661,7 +677,7 @@ void ParallaxEditor::refresh()
     controls[p::artifactGuard]->setEnabled(! spatial && ! fullPan);
     controls[p::referenceTilt]->setEnabled(! spatial && ! fullPan);
     controls[p::lfeSend]->setEnabled(bed != 0);
-    controls[p::fullAutoPan]->setEnabled(! spatial && ! fixed);
+    controls[p::fullAutoPan]->setEnabled(! spatial && ! fixed && ! scenePosition);
     controls[p::character]->setEnabled(! fullPan && ! spatial);
     controls[p::bassMono]->setEnabled(! fullPan && ((! encode && ! bed) || rotating));
     controls[p::monoCheck]->setEnabled(! encode && ! bed);
@@ -703,6 +719,11 @@ bool ParallaxEditor::keyPressed(const juce::KeyPress& key)
     if (key == juce::KeyPress::escapeKey && scenePanel->isVisible())
     {
         scenePanel->setVisible(false);
+        return true;
+    }
+    if (key == juce::KeyPress::escapeKey && calibration->isVisible())
+    {
+        calibration->dismiss();
         return true;
     }
     if (! key.getModifiers().isCommandDown()) return false;
@@ -801,6 +822,7 @@ void ParallaxEditor::resized()
     if (voicemeeter.isVisible()) place(voicemeeter, 845, 19, 105, 34);
     place(language, 956, 19, 68, 34);
     place(meters, 16, 73, 1008, 184);
+    place(*calibration, 16, 73, 1008, 184);
     for (int i = 0; i < 3; ++i)
         place(positions[size_t(i)], 34 + 95 * i, 314, 88, 31);
     for (const auto& row : rows)
@@ -825,7 +847,8 @@ void ParallaxEditor::resized()
     place(midiInput, 737, 111, 268, 34);
     place(oscPort, 737, 202, 97, 34);
     place(osc, 841, 202, 164, 34);
-    place(learn, 737, 418, 268, 34);
+    place(learn, 737, 418, 145, 34);
+    place(calibrate, 888, 418, 117, 34);
     place(status, 734, 456, 276, 27);
     place(pad, 737, 527, 268, 135);
 }

@@ -1,3 +1,30 @@
+# Parallax 1.4.0
+
+## Multi-Voice Spatial Engine
+
+- Apri **Scena 3D → Multi-Voice** e scegli **Quad Orbit** per sentire la voce ruotare da quattro direzioni in cuffia. Prova **Chaos** con otto copie per farle muovere a velocità diverse.
+- Le otto modalità sono Double Orbit, Quad Orbit, Cross Orbit, Swarm, Black Hole, Voice Tornado, Mirror Motion e Chaos. Puoi regolare il movimento del gruppo o personalizzare le singole copie A–H.
+- Per la voce principale puoi mantenere **Originale** o scegliere Percorso breve, Giro completo, Giri multipli, Orbita infinita, Boomerang e Vortice. Velocità, accelerazione e verso sono regolabili.
+
+## Calibrazione e protezioni
+
+- In **Assistente → Calibra voce** parla per quattro secondi. Controlla i suggerimenti per larghezza, movimento e protezioni prima di applicarli.
+- **Bass Mono** attenua meglio le basse frequenze nel segnale direzionale delle modalità 3D. Larghezza e protezioni rimangono regolabili quando la scena sospende il pan automatico.
+- I preset XML v8 salvano 140 parametri. Le sessioni della 1.3 e i preset precedenti alla 1.4 mantengono la rotazione originale e si aprono con Multi-Voice spento.
+
+## Prestazioni
+
+Il motore elabora le copie in gruppi di quattro con SSE2 su x64. Il percorso diretto mantiene zero campioni di latenza aggiunta. Nella prova offline su Windows 11 con Ryzen 5 3600X, 20 istanze, otto copie in Chaos, 48 kHz e buffer da 128 campioni, il 99° percentile per istanza è stato di 51,9 µs (1,946% del tempo del blocco). Su 22.500 gruppi di 20 chiamate, 13 hanno superato la scadenza. Resta da verificare la continuità con microfono in diretta in DAW.
+
+## Download Windows x64
+
+- **Parallax-1.4.0-Windows-x64.zip** contiene VST3, Standalone, Parallax Mic, la DLL VST2 e i profili B1/B2.
+- **Parallax-1.4.0-Voicemeeter-x64.zip** contiene la DLL VST2 per Equalizer APO, i profili B1/B2 e le guide.
+
+I binari sono privi di firma digitale. Il driver sperimentale resta separato e facoltativo.
+
+[Guida a Multi-Voice](https://github.com/ImHisako/Parallax-Pseudo-Stereo/blob/v1.4.0/docs/scena-3d.md#multi-voice-spatial-engine) · [Calibrazione vocale](https://github.com/ImHisako/Parallax-Pseudo-Stereo/blob/v1.4.0/docs/editor-preset.md#calibrazione-vocale) · [Guida rapida](https://github.com/ImHisako/Parallax-Pseudo-Stereo/blob/v1.4.0/docs/inizia.md)
+
 # Parallax 1.3.0
 
 ## Scena 3D per cuffie

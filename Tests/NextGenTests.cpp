@@ -66,6 +66,9 @@ namespace
         auto& s = c.scene;
         s.reactive = s.objects = s.guard = 1;
         s.copies = {{ {65,-12,1.3f,0.34f,19,-3}, {-62,23,1.5f,0.30f,32,4}, {142,10,2.4f,0.23f,175,0,0.13f} }};
+        for (int i = 3; i < p::maxCopies; ++i)
+            s.copies[size_t(i)] = { -30, -5, 1, 0.4f, float(12*i), float(5-i), -0.5f };
+        s.voices = 8;
         std::array<float, 511> l {}, r {};
         std::array<p::Stereo, 511> expected {};
         for (const int fs : {44100, 48000, 96000, 192000})
@@ -78,6 +81,10 @@ namespace
                 const int frames = sizes[n % 6];
                 const bool mono = n % 3 == 0, bypass = n >= 267 && n < 290;
                 s.path = (n / 32) % 6;
+                s.rotation = p::Rotation((n / 37) % 7);
+                s.multi = p::Ensemble((n / 33) % 9);
+                s.sync = n % 51 < 36;
+                s.clockwise = (n / 59) % 2;
                 s.enabled = n >= 200;
                 s.reactive = n >= 235 && n < 250 ? 0 : 1;
                 s.guard = n >= 255 && n < 260 ? 0.4f : 1;
@@ -97,6 +104,243 @@ namespace
                 for (int i = 0; i < frames; ++i)
                     require(std::abs(l[i] - expected[i].left) < 1.e-6f
                             && std::abs(r[i] - expected[i].right) < 1.e-6f, "Scena per blocchi diversa dal riferimento");
+            }
+        }
+    }
+
+    // Con l'anello pieno il percorso a controlli costanti può riusare i
+    // ritardi. Il riferimento per campione ricalcola ogni lettura.
+    void steadyCopies()
+    {
+        p::PseudoStereo reference, engine;
+        p::Controls c;
+        auto& s = c.scene;
+        s.multi = p::Ensemble::chaos;
+        s.voices = 8;
+        s.enabled = s.objects = s.reactive = s.guard = 1;
+        s.path = 3;
+        for (int j = 0; j < 8; ++j)
+            s.copies[size_t(j)] = {0, 0, 1, 0.4f, float(j * 13), j % 3 == 0 ? float(j-3) : 0};
+        for (int fs : {44100, 48000, 96000, 192000})
+        {
+            engine.prepare(fs);
+            reference.prepare(fs);
+            std::array<float, 257> left {}, right {};
+            std::array<p::Stereo, 257> expected {};
+            int position = 0;
+            for (int n = 0; n < 800; ++n)
+            {
+                if (n == 610) s.copies[6].semitones = 0;
+                if (n == 620) s.copies[4].level = 0;
+                if (n == 630) s.copies[4].level = 0.4f;
+                if (n == 640) s.copies[7].delayMs = 400;
+                if (n == 660) s.copies[1].semitones = -12;
+                if (n == 690) c.monoSafe = 0;
+                if (n == 700) s.voices = 4;
+                if (n == 720) s.voices = 8;
+                if (n == 750) s.multi = p::Ensemble::off;
+                if (n == 770) s.multi = p::Ensemble::chaos;
+                const int frames = n % 5 == 0 ? 127 : 257;
+                for (int i = 0; i < frames; ++i)
+                {
+                    left[i] = 0.12f * std::sin(float(position++) * 0.07f);
+                    expected[i] = reference.process({left[i], left[i]}, c, false);
+                }
+                engine.processBlock(left.data(), right.data(), left.data(), frames, c, false);
+                for (int i = 0; i < frames; ++i)
+                    require(std::abs(left[i] - expected[i].left) < 1.e-6f
+                            && std::abs(right[i] - expected[i].right) < 1.e-6f, "Ritardo o trasposizione Multi-Voice");
+            }
+            s.copies[1].semitones = 0;
+            s.copies[6].semitones = 3;
+            s.copies[7].delayMs = 91;
+            c.monoSafe = 1;
+        }
+    }
+
+    void multiVoice()
+    {
+        using Mode = p::Ensemble;
+        p::Controls c;
+        auto& s = c.scene;
+        s.speed = 1;
+        s.acceleration = 12;
+        s.voices = 8;
+        p::MultiVoice movement;
+        const auto point = [&](int i) { return movement.position(c, i); };
+        const auto direction = [&](int i) { return point(i).direction; };
+        const auto dot = [](p::Direction a, p::Direction b) { return a.x*b.x + a.y*b.y + a.z*b.z; };
+        const auto forward = [&](float t) { movement.advance(s, t); };
+        s.multi = Mode::dual;
+        const auto a = direction(0), b = direction(1);
+        forward(0.125f);
+        require(s.copyCount() == 2 && direction(0).x < a.x && direction(1).x < b.x
+                && dot(direction(0),direction(1)) > -0.001f, "Double Orbit senza contro-rotazione");
+        s.multi = Mode::quad;
+        require(s.copyCount() == 4 && std::abs(dot(direction(0), direction(1))) < 0.0001f
+                && dot(direction(1), direction(3)) < -0.999f, "Quad Orbit non equidistante");
+        s.multi = Mode::cross;
+        forward(0.25f);
+        require(std::abs(direction(0).z) < 0.001f && direction(1).z > 0.999f, "Piani Cross Orbit");
+        s.multi = Mode::blackHole;
+        movement.reset();
+        const float initial = point(0).distance;
+        forward(1);
+        const float closer = point(0).distance;
+        forward(2);
+        require(initial > closer && closer > point(0).distance && point(0).distance < 0.301f, "Black Hole");
+        forward(1);
+        require(std::abs(initial - point(0).distance) < 0.001f, "Rientro Black Hole");
+        movement.reset();
+        s.clockwise = true;
+        forward(1);
+        require(std::abs(closer - point(0).distance) < 0.001f, "Avvicinamento in senso orario");
+        s.clockwise = false;
+        movement.reset();
+        s.multi = Mode::tornado;
+        require(direction(7).z - direction(0).z > 1, "Altezze Tornado");
+        s.multi = Mode::swarm;
+        const auto first = direction(0), last = direction(7);
+        forward(0.25f);
+        require(std::abs(dot(first, direction(0)) - dot(last, direction(7))) > 0.02f,
+                "Sciame senza movimento indipendente");
+        s.multi = Mode::chaos;
+        float minTurn = 0, maxTurn = 0;
+        for (int i = 0; i < 400; ++i)
+        {
+            const auto before = direction(2);
+            forward(0.02f);
+            const auto after = direction(2);
+            const float turn = before.x*after.y - before.y*after.x;
+            minTurn = std::min(turn, minTurn);
+            maxTurn = std::max(turn, maxTurn);
+            require(dot(before, after) > 0.95f, "Salto in Chaos");
+        }
+        require(minTurn < -0.02f && maxTurn > 0.02f, "Chaos senza inversioni");
+        s.multi = Mode::mirror;
+        s.copies[0].tilt = 68;
+        s.copies[0].path = p::CopyPath::eight;
+        forward(0.13f);
+        require(dot(direction(0), direction(1)) < -0.999f, "Specchio sul percorso personalizzato");
+        s.multi = Mode::quad;
+        s.sync = s.distribute = false;
+        s.copies[0] = {};
+        s.copies[1].spin = -1;
+        movement.reset();
+        forward(0.25f);
+        require(direction(0).x > 0.999f && direction(1).y < -0.999f, "Orologi indipendenti");
+        s.copies[0].path = p::CopyPath::draw;
+        c.curve[0] = 0.75f;
+        require(direction(0).y > 0.999f, "Disegno della copia A");
+        s.sync = s.distribute = true;
+        for (int i = 0; i < p::maxCopies; ++i)
+            s.copies[size_t(i)] = {0, 0, 1.5f, 0.5f, float(4*i), float(i-3)};
+        c.fullAutoPan = 1;
+        for (int m = 1; m <= 8; ++m)
+        {
+            s.multi = Mode(m);
+            p::PseudoStereo dsp;
+            dsp.prepare(48000);
+            double side = 0;
+            for (int i = 0; i < 24000; ++i)
+            {
+                const float sample = i == 0 ? 1 : i < 2000 ? 0 : 0.16f * std::sin(i * 0.16f);
+                const auto y = dsp.process({sample, sample}, c, false);
+                require(std::abs(y.left) <= 1 && std::abs(y.right) <= 1
+                        && std::abs(0.5f * (y.left+y.right) - sample) < 1.e-6f, "Multi-Voice picco, mono o latenza");
+                side += std::abs(y.left-y.right);
+            }
+            require(side > 5, "Multi-Voice senza segnale laterale");
+            for (int k = 1; k <= p::maxCopies; ++k)
+            {
+                const auto d = dsp.sceneDirection(size_t(k));
+                require(k <= s.copyCount() ? dot(d,d) > 0.85f : dot(d,d) == 0, "Conteggio delle copie");
+            }
+        }
+        s.multi = Mode::chaos;
+        for (auto& v : s.copies) v.level = 0;
+        s.copies[7] = { 0, 0, 1, 1, 25 };
+        p::PseudoStereo isolated;
+        isolated.prepare(48000);
+        float peak = 0;
+        c.transientPreserve = 0;
+        for (int i = 0; i < 2500; ++i)
+        {
+            const float v = i == 0 ? 0.5f : 0;
+            const auto y = isolated.process({v,v}, c, false);
+            peak = std::max(peak, std::abs(y.left - y.right));
+            if (i < 1199) require(peak == 0, "Copia H anticipata o voce principale decentrata");
+        }
+        require(peak > 0.001f, "Copia H assente");
+    }
+
+    void rotations()
+    {
+        using Mode = p::Rotation;
+        p::SceneControls s;
+        p::SceneRotation r;
+        float previous = 0;
+        const auto run = [&](int steps)
+        {
+            double travel = 0;
+            for (int i = 0; i < steps; ++i)
+            {
+                const auto point = r.next(s, s.speed, 0.001);
+                const double delta = std::remainder(double(point.az) - previous, 360.0);
+                require(std::abs(delta) <= 0.361, "Salto nella rotazione");
+                previous = point.az;
+                travel += delta;
+            }
+            return travel / 360;
+        };
+        s.speed = 1;
+        s.acceleration = 4;
+        for (bool reverse : { false, true })
+        {
+            s.clockwise = reverse;
+            const int sign = reverse ? -1 : 1;
+            for (auto mode : { Mode::shortest, Mode::full, Mode::multi, Mode::infinite, Mode::boomerang, Mode::vortex })
+            {
+                s.rotation = mode;
+                s.main.az = previous = 179;
+                r.reset();
+                const double first = run(100);
+                if (mode == Mode::shortest)
+                {
+                    s.main.az = -179;
+                    require(std::abs(run(1000)*360 - 2) < 0.001, "Percorso breve dietro la testa");
+                    s.main.az = 1;
+                    require(std::abs(run(1000)*sign - 0.5) < 0.0001, "Verso a 180 gradi");
+                    continue;
+                }
+                require(std::abs(first * sign - 0.0202) < 0.0001, "Accelerazione iniziale");
+                if (mode == Mode::full || mode == Mode::multi)
+                {
+                    const int turns = mode == Mode::full ? 1 : s.turns;
+                    require(std::abs((first + run(4000))*sign - turns) < 0.0001, "Numero di giri");
+                    require(std::abs(run(500)) < 0.0001, "Arresto dei giri");
+                    s.main.az += sign * 45;
+                    require(std::abs(run(4500)*sign - turns - 0.125) < 0.0001, "Raggiungimento bersaglio");
+                    s.restart = ! s.restart;
+                    require(std::abs(run(4500)*sign - turns) < 0.0001, "Riavvio giro");
+                }
+                else if (mode == Mode::boomerang)
+                {
+                    require((first + run(1150))*sign > 0.99 && run(1250)*sign < -0.99, "Ritorno Boomerang");
+                }
+                else
+                {
+                    run(300);
+                    require(std::abs(run(3000)*sign - 3) < 0.0001, "Velocita orbita");
+                    float near = 1, far = 1;
+                    for (int i = 0; i < 1000; ++i)
+                    {
+                        const auto d = r.next(s, s.speed, 0.001).distance;
+                        near = std::min(near, d);
+                        far = std::max(far, d);
+                    }
+                    require(mode == Mode::vortex ? near < 0.36f && far > 1.64f : near == far, "Distanza Vortice");
+                }
             }
         }
     }
@@ -451,7 +695,10 @@ int main()
         juce::ScopedJuceInitialiser_GUI gui;
         stereo();
         voiceScene();
+        rotations();
+        multiVoice();
         sceneBlocks();
+        steadyCopies();
         matching();
         for (int rate : { 44100, 48000, 96000 })
             for (bool mono : { false, true })

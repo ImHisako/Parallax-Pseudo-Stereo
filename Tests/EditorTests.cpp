@@ -55,18 +55,19 @@ namespace
             for (int k = 0; k < p::count; ++k)
                 require(close(saved[k], snapshot[k]), p::definitions[k].id);
             const auto copy = saved;
-            for (int version : { 1, 2, 3, 4, 5 })
+            for (int version : { 1, 2, 3, 4, 5, 6, 7 })
             {
                 auto legacy = juce::parseXML(xml);
                 legacy->setAttribute("version", version);
                 const int first = version == 1 ? p::fullAutoPan : version == 2 ? p::spatialMode
-                                : version == 3 ? p::neuralStereo : version == 4 ? p::fixedPan : p::sceneOn;
+                                : version == 3 ? p::neuralStereo : version == 4 ? p::fixedPan
+                                : version == 5 ? p::sceneOn : version == 6 ? p::rotationMode : p::multiMode;
                 for (int k = first; k < p::count; ++k)
                     legacy->removeAttribute(p::definitions[k].id);
                 saved[p::spatialMode] = 4;
                 require(p::Bank::decode(legacy->toString(), saved) && saved == copy, "Preset non migrato");
             }
-            for (auto invalid : { xml.replace("width=", "missing="), xml.replace("version=\"6\"", "version=\"9\""),
+            for (auto invalid : { xml.replace("width=", "missing="), xml.replace("version=\"8\"", "version=\"10\""),
                                   xml.replace("width=\"", "width=\"nan"), xml.replace("width=\"", "width=\"999") })
                 require(! p::Bank::decode(invalid, saved) && saved == copy, "Preset non valido accettato");
         }
@@ -492,6 +493,157 @@ namespace
                 "Lingua temporanea con cartella non scrivibile");
     }
 
+    void rotationAndCalibration(const juce::File& destination)
+    {
+        ParallaxProcessor instance;
+        instance.setRateAndBufferSizeDetails(48000, 128);
+        instance.prepareToPlay(48000, 128);
+        const auto initial = instance.bank.capture();
+        using Status = p::VoiceCalibration::Status;
+        const auto click = [](juce::Component& parent, const char* id)
+        {
+            auto* b = dynamic_cast<juce::TextButton*>(parent.findChildWithID(id));
+            require(b && b->isEnabled(), id);
+            b->onClick();
+        };
+        {
+            ParallaxEditor editor(instance);
+            click(editor, "calibrate");
+            auto& panel = *editor.findChildWithID("calibrationPanel");
+            require(panel.isVisible() && ! panel.findChildWithID("applyCalibration")->isEnabled(),
+                    "Applica prima dell'analisi");
+            click(panel, "startCalibration");
+            click(panel, "closeCalibration");
+            require(instance.calibration.status() == Status::idle, "Chiusura calibrazione");
+            click(editor, "calibrate");
+            click(panel, "startCalibration");
+        }
+        // Quattro secondi di segnale con editor chiuso, processore identico
+        // in parallelo per escludere variazioni del segnale da analizzare.
+        ParallaxProcessor reference;
+        reference.setRateAndBufferSizeDetails(48000, 128);
+        reference.prepareToPlay(48000, 128);
+        juce::MidiBuffer midi;
+        juce::AudioBuffer<float> a(2,128), b(2,128);
+        for (int n = 0; n < 1500; ++n)
+        {
+            for (int i = 0; i < 128; ++i)
+            {
+                const float v = 0.12f * std::sin(0.021f * (128 * n + i));
+                for (int ch = 0; ch < 2; ++ch) a.setSample(ch, i, v);
+            }
+            b.makeCopyOf(a);
+            instance.processBlock(a, midi);
+            reference.processBlock(b, midi);
+            for (int ch = 0; ch < 2; ++ch)
+                for (int i = 0; i < 128; ++i)
+                    require(a.getSample(ch, i) == b.getSample(ch, i), "Calibrazione non trasparente");
+        }
+        require(instance.calibration.status() == Status::ready && instance.bank.capture() == initial,
+                "Analisi senza conferma");
+        ParallaxEditor editor(instance);
+        const auto picture = [&](const char* file)
+        {
+            juce::FileOutputStream stream(destination.getChildFile(file));
+            stream.setPosition(0);
+            stream.truncate();
+            require(juce::PNGImageFormat().writeImageToStream(editor.createComponentSnapshot(editor.getLocalBounds()), stream),
+                    "Anteprima calibrazione e rotazione");
+        };
+        click(editor, "calibrate");
+        auto& panel = *editor.findChildWithID("calibrationPanel");
+        picture("Parallax-Calibration.png");
+        const auto v = instance.calibration.suggestion();
+        click(panel, "applyCalibration");
+        auto applied = instance.bank.capture();
+        require(close(applied[p::width], float(v.width)) && close(applied[p::motion], float(v.motion))
+                && close(applied[p::bassMono], float(v.bass)) && close(applied[p::transientPreserve], float(v.transient))
+                && applied[p::monoSafe] && ! panel.isVisible(), "Applicazione calibrazione");
+        click(editor, "calibrate"); // aggiornamento della cronologia
+        click(panel, "closeCalibration");
+        click(editor, "undo");
+        require(instance.bank.capture() == initial, "Annullamento unico calibrazione");
+        auto voice = initial;
+        voice[p::sceneOn] = 1;
+        voice[p::rotationMode] = 6;
+        instance.bank.apply(voice, false);
+        click(editor, "calibrate");
+        click(panel, "startCalibration");
+        for (int n = 0; n < 1500; ++n)
+        {
+            for (int i = 0; i < 128; ++i)
+                for (int ch = 0; ch < 2; ++ch)
+                    a.setSample(ch, i, 0.1f * std::sin(0.021f * (128 * n + i)));
+            instance.processBlock(a, midi);
+        }
+        click(editor, "calibrate");
+        require(panel.getDescription().contains("Hz") && panel.getDescription().contains("3D"), "Calibrazione scena");
+        click(panel, "applyCalibration");
+        applied = instance.bank.capture();
+        require(applied[p::rotationMode] == 6 && applied[p::motion] == initial[p::motion]
+                && close(applied[p::sceneRate], (8 + instance.calibration.suggestion().motion) * 0.01f),
+                "Velocita suggerita per il Vortice");
+        for (auto k : { p::sceneOn, p::objectEngine, p::voiceMotion, p::smartGuard })
+        {
+            auto patch = initial;
+            patch[p::fullAutoPan] = patch[k] = 1;
+            patch[p::rotationMode] = 3;
+            instance.bank.apply(patch, false);
+            click(editor, "openStage");
+            auto& stage = *editor.findChildWithID("scenePanel");
+            require(stage.findChildWithID("rotationTurns")->isVisible()
+                    && ! stage.findChildWithID("scenePath")->isVisible(), "Controlli Giri multipli");
+            if (k == p::sceneOn) picture("Parallax-Rotation.png");
+            click(stage, "closeStage");
+            for (auto id : { "width", "bassMono", "transientPreserve", "monoSafe" })
+                require(editor.findChildWithID(id)->isEnabled() == (k != p::smartGuard), "Precedenza Full Auto Pan");
+        }
+        instance.bank.apply(initial, false);
+        click(editor, "openStage");
+        auto& stage = *editor.findChildWithID("scenePanel");
+        click(stage, "multiView");
+        require(instance.bank.capture() == initial, "La sola apertura di Multi-Voice ha cambiato il suono");
+        auto& modes = dynamic_cast<juce::ComboBox&>(*stage.findChildWithID("multiMode"));
+        require(modes.isVisible() && modes.getNumItems() == 9, "Selettore Multi-Voice");
+        modes.setSelectedItemIndex(4, juce::sendNotificationSync);
+        auto group = instance.bank.capture();
+        require(group[p::multiMode] == 4 && group[p::objectEngine] == 0, "Multi-Voice senza Object Engine");
+        group[p::multiCount] = 8;
+        group[p::fullAutoPan] = 1;
+        instance.bank.apply(group, false);
+        click(editor, "openStage");
+        click(stage, "source8");
+        require(stage.findChildWithID("objHPath")->isVisible() && stage.findChildWithID("objHTilt")->isEnabled()
+                && ! stage.findChildWithID("objHSpeed")->isEnabled() && ! stage.findChildWithID("objHAz")->isEnabled()
+                && editor.findChildWithID("width")->isEnabled(), "Controlli copia H sincronizzata");
+        for (int n = 0; n < 180; ++n)
+        {
+            a.clear();
+            instance.processBlock(a, midi);
+            instance.meters().drain([](const auto&) {});
+        }
+        require(instance.meters().sceneDistance[8].load() > 0
+                && std::abs(instance.meters().scenePosition[25].load()) > 0.01f, "Posizione copia H");
+        picture("Parallax-Multi.png");
+        group[p::multiAuto] = group[p::multiSync] = 0;
+        group[p::objHPath] = 4;
+        group[p::objHTilt] = 45;
+        p::Patch saved {};
+        require(p::Bank::decode(p::Bank::encode(group), saved) && saved == group, "Preset Multi-Voice");
+        instance.bank.apply(group, false);
+        click(editor, "openStage");
+        require(stage.findChildWithID("stageCurve")->isVisible() && stage.findChildWithID("objHSpeed")->isEnabled()
+                && stage.findChildWithID("objHAz")->isEnabled(), "Controlli copia H libera");
+        modes.setSelectedItemIndex(7, juce::sendNotificationSync);
+        click(editor, "openStage");
+        require(! stage.findChildWithID("source3")->isEnabled() && ! stage.findChildWithID("objBPath")->isEnabled()
+                && stage.findChildWithID("objBPitch")->isEnabled(), "Vincoli Mirror Motion");
+        modes.setSelectedItemIndex(0, juce::sendNotificationSync);
+        click(editor, "openStage");
+        click(stage, "multiView");
+        require(stage.findChildWithID("objectEngine")->isEnabled() && ! modes.isVisible(), "Ritorno alla scena");
+    }
+
     void userInterface(const juce::File& destination)
     {
         ParallaxProcessor instance;
@@ -665,6 +817,7 @@ int main(int argc, char** argv)
         quickPresets();
         userInterface(juce::File(argv[1]));
         languageSettings(juce::File(argv[1]));
+        rotationAndCalibration(juce::File(argv[1]));
     }
     catch (const std::exception& e)
     {

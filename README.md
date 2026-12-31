@@ -2,19 +2,19 @@
 
 # Parallax
 
-**Italiano** · [English](README.en.md) · [Parallax 1.3.0](CHANGELOG.md) · Windows x64 · VST2 · VST3 · Standalone
+**Italiano** · [English](README.en.md) · [Parallax 1.4.0](CHANGELOG.md) · Windows x64 · VST2 · VST3 · Standalone
 
 **Parallax è un effetto di pseudo-stereo e audio binaurale in tempo reale.** Con un solo microfono mono puoi allargare la voce, spostarla intorno a chi ascolta o lasciare che siano il tono e il ritmo del parlato a guidarla. Il motore continua a funzionare a editor chiuso, anche senza una DAW.
 
-**[Scarica per Windows x64](https://github.com/ImHisako/Parallax-Pseudo-Stereo/releases/download/v1.3.0/Parallax-1.3.0-Windows-x64.zip)** · [DLL per Equalizer APO e Voicemeeter](https://github.com/ImHisako/Parallax-Pseudo-Stereo/releases/download/v1.3.0/Parallax-1.3.0-Voicemeeter-x64.zip) · [Ascolta la demo in cuffia · 20 s](docs/1.3/voce-scena-3d.wav)
+**[Scarica per Windows x64](https://github.com/ImHisako/Parallax-Pseudo-Stereo/releases/download/v1.4.0/Parallax-1.4.0-Windows-x64.zip)** · [DLL per Equalizer APO e Voicemeeter](https://github.com/ImHisako/Parallax-Pseudo-Stereo/releases/download/v1.4.0/Parallax-1.4.0-Voicemeeter-x64.zip) · [Ascolta la demo in cuffia · 20 s](docs/1.3/voce-scena-3d.wav)
 
 [![Scena 3D di Parallax 1.3.0 con la voce principale, le tre copie, la curva disegnata e i controlli del movimento vocale](docs/1.3/scena-3d.png)](docs/scena-3d.md)
 
-| **0 campioni** | **20 istanze** | **1,699% per istanza** | **0 blocchi fuori tempo** |
+| **0 campioni** | **20 istanze** | **1,946% per istanza** | **13 gruppi fuori tempo** |
 | :---: | :---: | :---: | :---: |
-| Latenza aggiunta al segnale diretto | Scena 3D completa | Tempo per blocco al 99° percentile | Su 22.500 gruppi di 20 chiamate |
+| Latenza aggiunta al segnale diretto | Chaos con otto copie | Tempo per blocco al 99° percentile | Su 22.500 gruppi di 20 chiamate |
 
-Misure offline su Windows x64 a 48 kHz, buffer da 128 campioni. [Protocollo e risultati](#prestazioni-e-verifiche)
+Misure offline su Windows 11 x64 con Ryzen 5 3600X, 48 kHz e buffer da 128 campioni. [Protocollo e risultati Multi-Voice](docs/scena-3d.md#multi-voice-ottimizzato-su-windows-x64)
 
 [Installazione](#installazione-su-windows-x64) · [Primo ascolto](#primo-ascolto) · [Scena 3D](#scena-3d-e-movimento-vocale) · [Modalità spaziali](#dal-pan-alle-uscite-immersive) · [Live e MIDI](#live-midi-e-osc) · [Discord](#voce-stereo-su-discord-con-voicemeeter-banana) · [Preset](#esempi-audio-e-preset) · [Compilazione](#compilazione-e-test)
 
@@ -59,21 +59,23 @@ Scegli **un solo archivio**. Estrailo per intero e apri `LEGGIMI.md`. Prima di a
 
 | Vuoi usare Parallax con… | Download | Cosa aprire o installare |
 | --- | --- | --- |
-| Equalizer APO e Voicemeeter Banana | [Pacchetto Voicemeeter](https://github.com/ImHisako/Parallax-Pseudo-Stereo/releases/download/v1.3.0/Parallax-1.3.0-Voicemeeter-x64.zip) | `Parallax.dll` e un solo profilo B1 o B2. [Procedura per Discord](#voce-stereo-su-discord-con-voicemeeter-banana) |
-| Una DAW compatibile VST3 | [Pacchetto completo](https://github.com/ImHisako/Parallax-Pseudo-Stereo/releases/download/v1.3.0/Parallax-1.3.0-Windows-x64.zip) | Copia l’intera cartella `VST3\Parallax.vst3` in `C:\Program Files\Common Files\VST3\`, ripeti la scansione e inserisci l’effetto sulla traccia. |
+| Equalizer APO e Voicemeeter Banana | [Pacchetto Voicemeeter](https://github.com/ImHisako/Parallax-Pseudo-Stereo/releases/download/v1.4.0/Parallax-1.4.0-Voicemeeter-x64.zip) | `Parallax.dll` e un solo profilo B1 o B2. [Procedura per Discord](#voce-stereo-su-discord-con-voicemeeter-banana) |
+| Una DAW compatibile VST3 | [Pacchetto completo](https://github.com/ImHisako/Parallax-Pseudo-Stereo/releases/download/v1.4.0/Parallax-1.4.0-Windows-x64.zip) | Copia l’intera cartella `VST3\Parallax.vst3` in `C:\Program Files\Common Files\VST3\`, ripeti la scansione e inserisci l’effetto sulla traccia. |
 | Microfono e cuffie senza DAW | Pacchetto completo | Avvia `Standalone\Parallax.exe`, scegli il microfono e l’uscita stereo. Parti con il volume basso. |
 | VB-CABLE o Bridge per Equalizer APO | Pacchetto completo | Apri `Mic\ParallaxMic.exe` e segui la [guida a Parallax Mic](docs/microfono.md). |
 
-Il pacchetto completo contiene anche la DLL e i profili nella cartella `VST2`. I binari sono privi di firma digitale. [Release 1.3.0 e checksum SHA-256](https://github.com/ImHisako/Parallax-Pseudo-Stereo/releases/tag/v1.3.0) · [Guida rapida](docs/inizia.md)
+Il pacchetto completo contiene anche la DLL e i profili nella cartella `VST2`. I binari sono privi di firma digitale. [Release 1.4.0 e checksum SHA-256](https://github.com/ImHisako/Parallax-Pseudo-Stereo/releases/tag/v1.4.0) · [Guida rapida](docs/inizia.md)
 
 > **Driver facoltativo.** Il [driver WaveRT Parallax Stereo Mic 0.8.2](https://github.com/ImHisako/Parallax-Pseudo-Stereo/releases/tag/driver-v0.8.2) è una pre-release separata, temporanea e senza firma, riservata al laboratorio. Per usare Parallax in DAW, con Voicemeeter o con VB-CABLE puoi evitare di installarlo. [Requisiti e rimozione](Driver/README.md)
 
 ## Primo ascolto
 
+> **Novità della 1.4.0** · In [Scena 3D](docs/scena-3d.md#rotazione-della-voce-principale) puoi scegliere sei nuove rotazioni o mantenere il movimento originale. In Assistente trovi [Calibra voce](docs/editor-preset.md#calibrazione-vocale). In **Scena 3D → [Multi-Voice](docs/scena-3d.md#multi-voice-spatial-engine)** puoi far ruotare fino a otto copie con otto modalità.
+
 1. **Prepara il segnale.** Usa la traccia del solo microfono e un’uscita stereo. Seleziona **Init** e lascia **Protezione mono** attiva. Confronta **Mix** allo 0% e al 100% a volume simile.
 2. **Scegli una posizione.** Prova **Solo L**, **Centro** e **Solo R**. Trascina il punto per una posizione intermedia. Disattiva **Posizione fissa** prima di provare il movimento.
 3. **Apri Scena 3D.** Attiva **Voce 3D**, scegli **Otto** e parla. Attiva e disattiva **Movimento vocale** per sentire quanto cambia il percorso. Aggiungi le copie solo quando hai trovato la posizione della voce principale.
-4. **Controlla il risultato.** Premi **Prova mono**, poi torna in stereo. Usa le memorie **A/B** per confrontare due regolazioni. **Salva** conserva gli 80 parametri in un file XML. **Apri** legge anche i preset delle versioni precedenti.
+4. **Controlla il risultato.** Premi **Prova mono**, poi torna in stereo. Usa le memorie **A/B** per confrontare due regolazioni. **Salva** conserva i 140 parametri in un file XML. **Apri** legge anche i preset delle versioni precedenti.
 
 <details>
 <summary>Apri la schermata principale e le scorciatoie dell’editor</summary>
@@ -85,7 +87,7 @@ Il pacchetto completo contiene anche la DLL e i profili nella cartella `VST2`. I
 - **A > B** copia la regolazione attiva nell’altra memoria. **Annulla** e **Ripeti** conservano fino a 100 operazioni per memoria finché l’editor rimane aperto.
 - Usa **Tab** per spostarti fra i controlli e le frecce per regolarli. Puoi ridimensionare l’editor da 832 × 576 a 1664 × 1152, se l’host lo consente.
 
-[Guida all’editor e ai preset](docs/editor-preset.md) · [Tutti gli 80 parametri, intervalli e valori iniziali](docs/parametri.md)
+[Guida all’editor e ai preset](docs/editor-preset.md) · [Parametri, intervalli e valori iniziali](docs/parametri.md)
 
 </details>
 
@@ -154,7 +156,7 @@ Apri **Live / I/O** per preparare quattro scene richiamabili durante una perform
 
 **Microfono → Voicemeeter Banana → Voicemeeter Out B1 → Equalizer APO con Parallax.dll → Discord**
 
-Per questo percorso basta il [pacchetto Voicemeeter](https://github.com/ImHisako/Parallax-Pseudo-Stereo/releases/download/v1.3.0/Parallax-1.3.0-Voicemeeter-x64.zip) insieme a [Voicemeeter Banana](https://vb-audio.com/Voicemeeter/banana.htm) ed [Equalizer APO](https://sourceforge.net/projects/equalizerapo/). Mantieni Banana in esecuzione. Puoi chiudere entrambi gli editor.
+Per questo percorso basta il [pacchetto Voicemeeter](https://github.com/ImHisako/Parallax-Pseudo-Stereo/releases/download/v1.4.0/Parallax-1.4.0-Voicemeeter-x64.zip) insieme a [Voicemeeter Banana](https://vb-audio.com/Voicemeeter/banana.htm) ed [Equalizer APO](https://sourceforge.net/projects/equalizerapo/). Mantieni Banana in esecuzione. Puoi chiudere entrambi gli editor.
 
 1. **Invia il microfono a B1.** In **Stereo Input 1** scegli il microfono, attiva **Mono** e **B1**. Togli B1 dalle altre strisce, soprattutto da quella che riproduce Discord. Sul **master B1** lascia **Mono spento**.
 2. **Abilita gli effetti in acquisizione.** Nel Device Selector di Equalizer APO seleziona **Capture devices → Voicemeeter Out B1**. Usa due canali a 48 kHz nelle proprietà di registrazione di Windows. Riavvia se richiesto.
@@ -190,7 +192,7 @@ Nel [test dal vivo su B1](next_gen_pseudo_stereo_todo.md) a 48 kHz il canale des
 
 ## Esempi audio e preset
 
-Il menu include **Init** e [sette preset di fabbrica](Presets/Factory.xml). I collegamenti nella prima colonna aprono i WAV di esempio della versione 0.5. Per ascoltare il nuovo motore vocale usa la [demo 1.3.0](docs/1.3/voce-scena-3d.wav).
+Il menu include **Init** e [sette preset di fabbrica](Presets/Factory.xml). I collegamenti nella prima colonna aprono i WAV di esempio della versione 0.5. Per ascoltare la scena a tre copie usa la [demo 1.3.0](docs/1.3/voce-scena-3d.wav).
 
 | Ascolta il preset | Larghezza | Cosa ascoltare |
 | --- | ---: | --- |

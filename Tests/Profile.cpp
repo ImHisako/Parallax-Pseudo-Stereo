@@ -29,7 +29,8 @@ namespace
     public:
         void prepare(int mode)
         {
-            spatial = mode == 3 || mode == 4 || mode == 7;
+            const bool scene = mode >= 7;
+            spatial = mode == 3 || mode == 4 || scene;
            #if defined(PARALLAX_CORE_ONLY)
             processor.prepare(rate);
             c.width = 1.45f;
@@ -45,22 +46,37 @@ namespace
             c.orbit = c.vertical = mode == 3 ? 1 : 0;
             c.ambisonic = mode == 4 ? 1 : 0;
             c.neuralStereo = c.artifactGuard = c.autoMode = mode == 5 || mode == 6 ? 1 : 0;
-            if (mode == 7)
+            if (scene)
             {
                 auto& s = c.scene;
                 s.enabled = s.objects = s.reactive = s.guard = 1;
                 s.path = 3;
-                s.copies = {{ {65,-12,1.3f,0.34f,19,-3}, {-62,23,1.5f,0.30f,32,4}, {142,10,2.4f,0.23f,175,0,0.13f} }};
+                if (mode == 9)
+                {
+                    s.multi = parallax::Ensemble::chaos;
+                    s.voices = 8;
+                }
+                if (mode == 8) s.rotation = parallax::Rotation::vortex;
+                s.copies = {{ {65,-12,1.3f,0.34f,19,-3}, {-62,23,1.5f,0.30f,32,4}, {142,10,2.4f,0.23f,175,0,0.13f},
+                              {-145,-15,1.6f,0.31f,47,0,-0.18f}, {-15,33,1.1f,0.27f,56,0,0.23f},
+                              {110,-26,1.8f,0.28f,67,0,-0.28f}, {-100,6,2.1f,0.25f,78,0,0.31f},
+                              {28,17,1.4f,0.26f,91,0,-0.12f} }};
             }
             c.liveMode = mode == 6 ? 1 : 0;
            #else
             processor.setCurrentProgram(4);
-            processor.parameters.getParameter("spatialMode")->setValueNotifyingHost(spatial && mode != 7 ? mode * 0.25f : 0);
-            if (mode == 7)
+            processor.parameters.getParameter("spatialMode")->setValueNotifyingHost(spatial && ! scene ? mode * 0.25f : 0);
+            if (scene)
             {
                 for (auto id : { "sceneOn", "voiceMotion", "objectEngine", "smartGuard" })
                     processor.parameters.getParameter(id)->setValueNotifyingHost(1);
                 processor.parameters.getParameter("scenePath")->setValueNotifyingHost(0.6f);
+                if (mode == 9)
+                {
+                    processor.parameters.getParameter("multiMode")->setValueNotifyingHost(1);
+                    processor.parameters.getParameter("multiCount")->setValueNotifyingHost(1);
+                }
+                if (mode == 8) processor.parameters.getParameter("rotationMode")->setValueNotifyingHost(1);
             }
             if (mode == 5 || mode == 6)
             {
@@ -214,9 +230,10 @@ int main(int argc, char** argv)
        #endif
         const std::string_view option = argc > 1 ? argv[1] : "";
         const int mode = option == "--8d" ? 3 : option == "--ambisonics" ? 4
-                       : option == "--neural" ? 5 : option == "--live" ? 6 : option == "--scene" ? 7 : 0;
+                       : option == "--neural" ? 5 : option == "--live" ? 6 : option == "--scene" ? 7
+                       : option == "--vortex" ? 8 : option == "--multi" ? 9 : 0;
         if (argc > 2 || (argc > 1 && mode == 0))
-            throw std::runtime_error("ParallaxProfile [--8d|--ambisonics|--neural|--live|--scene]");
+            throw std::runtime_error("ParallaxProfile [--8d|--ambisonics|--neural|--live|--scene|--vortex|--multi]");
         std::cout << " / 48000 Hz / 128 samples / Synth Pad " << option << " / editor closed / offline\n";
         profile(1, false, mode);
         profile(20, false, mode);

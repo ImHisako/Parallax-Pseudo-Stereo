@@ -2,6 +2,7 @@
 
 #include "Controls.h"
 #include "SideHighPass.h"
+#include "Simd.h"
 #include <algorithm>
 #include <array>
 #include <cmath>
@@ -103,40 +104,66 @@ namespace parallax
             ? std::clamp(x, -0x1p32f, 0x1p32f) : 0;
     }
 
-    // Il passa-alto ripido ruota la fase nei medio-bassi. Usarlo direttamente
-    // per il ritardo fra gli orecchi può invertire il lato percepito. Qui
-    // misura la frazione di energia da aprire, mentre il segnale direzionale
-    // attraversa solo un polo prima della modulazione.
+    // Filtra direttamente il ramo direzionale, anche quando le alte
+    // mantengono aperta la sonda. La sonda non ruota la fase dell'audio.
     class SpatialBass
     {
     public:
         void prepare(double rate) noexcept
         {
-            probe.prepare(rate);
             radians = float(6.283185307179586 / rate);
             follow = float(-std::expm1(-1.0 / (0.030 * rate)));
             reset();
         }
 
-        void reset() noexcept { probe.reset(); low = total = upper = previousHz = 0; }
+        void reset() noexcept
+        {
+            low = total = upper = previousHz = 0;
+            filter = probe = {};
+        }
 
         float process(float input, float hz) noexcept
         {
-            const float high = probe.process(input, hz);
-            total += follow * (input * input - total);
-            upper += follow * (high * high - upper);
             if (hz != previousHz)
             {
                 previousHz = hz;
-                const float k = radians * hz;
+                const float k = radians * hz * 0.33f;
                 coefficient = k / (1 + k);
+                filter.tune(radians * hz * pole, 1.0 / 1.45);
+                probe.tune(radians * hz * 1.25, std::sqrt(2.0));
             }
             low += coefficient * (input - low);
-            return (input - low) * std::sqrt(std::min(1.0f, upper / (total + 1.e-16f)));
+            // Una coppia di zeri sotto il taglio contiene la rotazione di
+            // fase nei medio-bassi rispetto al passa-alto di sesto ordine.
+            constexpr double zero = 0.46 / pole;
+            const float high = filter.process(input - low, zero * zero);
+            const float detected = probe.process(input, 0);
+            total += follow * (input * input - total);
+            upper += follow * (detected * detected - upper);
+            return high * std::min(1.0f, upper / (total + 1.e-16f));
         }
 
     private:
-        SideHighPass probe;
+        static constexpr double pole = 0.70;
+        struct Section
+        {
+            double band = 0, integrator = 0, a = 0, g = 0, damped = 0;
+            void tune(double radians, double damping) noexcept
+            {
+                g = std::tan(0.5 * radians);
+                damped = g + damping;
+                a = 1.0 / (1 + g * damped);
+            }
+            float process(double input, double mixLow) noexcept
+            {
+                const double hp = (input - damped * band - integrator) * a;
+                const double bp = band + g * hp;
+                const double lp = integrator + g * bp;
+                band = bp + g * hp;
+                integrator = lp + g * bp;
+                return float(hp + mixLow * lp);
+            }
+        } filter, probe;
         float radians = 0, follow = 0, low = 0, total = 0, upper = 0;
         float previousHz = 0, coefficient = 0;
     };
@@ -202,7 +229,7 @@ namespace parallax
         {
             size_t length = 2;
             while (length < rate * 0.001 + 2) length *= 2;
-            data.resize(length);
+            data.resize(length + (channels == maxCopies ? 1 : 0));
             mask = length - 1;
             reset();
         }
@@ -213,6 +240,8 @@ namespace parallax
         {
             cursor = (cursor + 1) & mask;
             data[cursor] = frame;
+            if constexpr (channels == maxCopies)
+                if (cursor == 0) data[mask + 1] = frame;
             if (valid <= mask) ++valid;
         }
 
@@ -224,6 +253,35 @@ namespace parallax
             const float b = n + 1 < valid ? data[(i - 1) & mask][channel] : 0;
             return a + tap.fraction * (b - a);
         }
+
+       #if PARALLAX_HAS_SSE2
+        // Solo una riduzione modulo per canale. La sentinella in fondo
+        // all'anello rende contigui i due campioni anche al cambio di giro.
+        __m128 readFour(__m128 delay, size_t first) const noexcept
+        {
+            static_assert(channels == maxCopies);
+            if (valid <= mask)
+            {
+                alignas(16) float d[4];
+                _mm_store_ps(d, delay);
+                return _mm_setr_ps(read(d[0], first), read(d[1], first+1),
+                                   read(d[2], first+2), read(d[3], first+3));
+            }
+            const auto whole = _mm_cvttps_epi32(delay);
+            const auto fraction = _mm_sub_ps(delay, _mm_cvtepi32_ps(whole));
+            const auto previous = _mm_sub_epi32(_mm_set1_epi32(int(cursor)-1), whole);
+            alignas(16) int pos[4];
+            _mm_store_si128(reinterpret_cast<__m128i*>(pos), _mm_and_si128(previous, _mm_set1_epi32(int(mask))));
+            const auto gather = [&](size_t i)
+            {
+                const auto* p = data.data() + i;
+                return _mm_setr_ps(p[pos[0]][first], p[pos[1]][first+1],
+                                   p[pos[2]][first+2], p[pos[3]][first+3]);
+            };
+            const auto a = gather(1), b = gather(0);
+            return _mm_add_ps(a, _mm_mul_ps(fraction, _mm_sub_ps(b, a)));
+        }
+       #endif
 
     private:
         std::vector<Frame> data;

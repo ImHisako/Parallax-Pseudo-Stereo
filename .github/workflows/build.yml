@@ -216,7 +216,7 @@ jobs:
         if: runner.os == 'Windows' && matrix.config == 'Release'
         run: |
           dir="build/stage/$CONFIG/Profile"
-          for mode in 8d ambisonics neural live scene; do
+          for mode in 8d ambisonics neural live scene vortex multi; do
             report="$dir/$mode.txt"
             "$dir/ParallaxProfile.exe" "--$mode" 2>&1 | tee "$report"
             result=$(grep '^active tracks=20 ' "$report")

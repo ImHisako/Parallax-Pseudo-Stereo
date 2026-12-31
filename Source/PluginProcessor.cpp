@@ -26,6 +26,7 @@ void ParallaxProcessor::prepareToPlay(double sampleRate, int)
     const int pending = openingProgram.load();
     smoothing.prepare(sampleRate, pending >= 0 ? &bank.factory(pending) : nullptr);
     stereo.prepare(sampleRate);
+    calibration.prepare(sampleRate);
     encoder.prepare(sampleRate);
     bandRatio.store(0, std::memory_order_relaxed);
     if (getTotalNumOutputChannels() >= 6)
@@ -51,6 +52,7 @@ void ParallaxProcessor::prepareToPlay(double sampleRate, int)
 void ParallaxProcessor::reset()
 {
     stereo.reset();
+    calibration.cancel();
     encoder.reset();
     bed.reset();
     bandRatio.store(0, std::memory_order_relaxed);
@@ -91,6 +93,8 @@ void ParallaxProcessor::render(juce::AudioBuffer<float>& buffer, bool bypassed)
     auto* left = buffer.getWritePointer(0);
     auto* right = buffer.getWritePointer(1);
     const auto* inputRight = inputs == 1 ? left : right;
+    if (outputs == 2 && inputs <= 2)
+        calibration.process(left, inputRight, frames);
     const bool collect = feed->beginBlock();
     const bool moving = smoothing.isMoving();
     const auto fixed = moving ? parallax::Controls {} : smoothing.next();
@@ -173,7 +177,7 @@ void ParallaxProcessor::render(juce::AudioBuffer<float>& buffer, bool bypassed)
     if (collect)
     {
         feed->orbitTurns.store(stereo.spatialTurns(), std::memory_order_relaxed);
-        for (size_t i = 0; i < 4; ++i)
+        for (size_t i = 0; i < feed->sceneDistance.size(); ++i)
         {
             const auto& d = stereo.sceneDirection(i);
             feed->sceneDistance[i].store(stereo.sceneDistance(i), std::memory_order_relaxed);

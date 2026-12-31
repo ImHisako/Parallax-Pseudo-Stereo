@@ -60,8 +60,23 @@ namespace parallax
             ramps[panReverse].setTargetValue(read(panReverse));
             ramps[fixedPan].setTargetValue(read(fixedPan));
             ramps[voicePan].setTargetValue(read(voicePan) * 0.01f);
-            for (int i = sceneOn; i < count; ++i)
+            for (int i = sceneOn; i < rotationMode; ++i)
                 if (i != scenePath) ramps[i].setTargetValue(read(Key(i)));
+            ramps[rotationAccel].setTargetValue(read(rotationAccel));
+            rotation = Rotation(int(read(rotationMode)));
+            clockwise = read(rotationDirection) != 0;
+            turns = int(read(rotationTurns));
+            restartRotation = read(rotationRestart) != 0;
+            const auto group = Ensemble(int(read(multiMode)));
+            if (group != Ensemble::off) multi = group;
+            ramps[multiMode].setTargetValue(group == Ensemble::off ? 0.0f : 1.0f);
+            voices = int(read(multiCount));
+            sharedSpeed = read(multiSync) != 0;
+            distribute = read(multiAuto) != 0;
+            for (int i = objDAz; i < count; ++i)
+                if (! isCopyPath(i)) ramps[i].setTargetValue(read(Key(i)));
+            for (int i = 0; i < maxCopies; ++i)
+                paths[size_t(i)] = CopyPath(int(read(Key(copyTilt(i) + 1))));
             path = int(read(scenePath));
             const auto mode = int(read(spatialMode));
             ramps[spatialMode].setTargetValue(mode != 0 ? 1.0f : 0.0f);
@@ -135,11 +150,24 @@ namespace parallax
             s.toneDrive = step(toneDrive) * 0.01f;
             s.pulseDrive = step(pulseDrive) * 0.01f;
             s.main = { step(mainAz), step(mainEl), step(mainDist) };
-            for (int i = 0; i < 3; ++i)
+            s.rotation = rotation;
+            s.acceleration = step(rotationAccel);
+            s.clockwise = clockwise;
+            s.turns = turns;
+            s.restart = restartRotation;
+            s.multiMix = step(multiMode);
+            s.multi = s.multiMix > 0 ? multi : Ensemble::off;
+            s.voices = voices;
+            s.sync = sharedSpeed;
+            s.distribute = distribute;
+            // Il motore angolare interpola la destinazione sul cerchio.
+            // La rampa lineare resta attiva per il ritorno al comportamento originale.
+            if (rotation != Rotation::original) s.main.az = ramps[mainAz].getTargetValue();
+            for (int i = 0; i < maxCopies; ++i)
             {
-                const int k = objAAz + 7 * i;
+                const int k = copyBase(i);
                 s.copies[size_t(i)] = { step(k), step(k+1), step(k+2), step(k+3) * 0.01f,
-                                        step(k+4), step(k+5), step(k+6) };
+                                        step(k+4), step(k+5), step(k+6), step(copyTilt(i)), paths[size_t(i)] };
             }
             c.spatial = step(spatialMode);
             c.orbit = step(orbit);
@@ -171,6 +199,13 @@ namespace parallax
         std::array<juce::SmoothedValue<float>, numRamps> ramps;
         Wave selectedWave = Wave::sine;
         int path = 0;
+        Rotation rotation = Rotation::original;
+        Ensemble multi = Ensemble::off;
+        int voices = 6;
+        bool sharedSpeed = true, distribute = true;
+        std::array<CopyPath, maxCopies> paths {};
+        int turns = 3;
+        bool clockwise = false, restartRotation = false;
         float lastGainDb = -1000, lastReferenceDb = -1000, lastTilt = -1000;
         bool shot = false, restart = false;
     };

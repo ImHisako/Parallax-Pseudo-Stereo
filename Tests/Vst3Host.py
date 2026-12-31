@@ -87,7 +87,23 @@ def verify(bundle):
     assert abs(10 * np.log10(np.mean(stage.mean(axis=0)**2) / np.mean(x**2))) < 0.5
     param(restored, "voice_motion").raw_value = 0.0
     assert param(restored, "voice_object_engine").raw_value == 1.0
-    print("VST3_HOST_OK host=Pedalboard rates=3 state=ok latency=0 full_pan=ok spatial=ok scene=ok")
+    # Isola H in Chaos. Lascia riempire l'anello prima di verificare le
+    # letture a ritardo costante, poi porta il suo livello a zero.
+    param(restored, "voice_object_engine").raw_value = 0.0
+    param(restored, "multi_voice_mode").raw_value = 1.0
+    param(restored, "number_of_copies").raw_value = 1.0
+    for letter in "abcdefg":
+        param(restored, f"object_{letter}_level").raw_value = 0.0
+    param(restored, "object_h_level").raw_value = 1.0
+    param(restored, "object_h_delay").raw_value = 0.1
+    render(restored, np.zeros((2, 48000), np.float32), 48000, 128, True)
+    last = render(restored, dual, 48000, 128, False)
+    assert np.max(np.abs(last[0, :1919] - last[1, :1919])) < 1e-6
+    assert np.max(np.abs(last[0, 1920:] - last[1, 1920:])) > 0.001
+    param(restored, "object_h_level").raw_value = 0.0
+    centre = render(restored, dual, 48000, 127, False)
+    assert np.max(np.abs(centre[0, 2048:] - centre[1, 2048:])) < 1e-6
+    print("VST3_HOST_OK host=Pedalboard rates=3 state=ok latency=0 full_pan=ok spatial=ok scene=ok multi=ok")
 
 
 if __name__ == "__main__":

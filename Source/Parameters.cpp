@@ -6,7 +6,7 @@ namespace parallax
 {
     namespace
     {
-        constexpr int schemaVersion = 8;
+        constexpr int schemaVersion = 10;
     }
 
     State::ParameterLayout makeLayout()
@@ -15,19 +15,26 @@ namespace parallax
         for (size_t i = 0; i < definitions.size(); ++i)
         {
             const auto& d = definitions[i];
-            const juce::ParameterID id { d.id, i >= sceneOn ? 5 : i >= fixedPan ? 4 : i >= neuralStereo ? 3 : i >= spatialMode ? 2 : 1 };
+            const juce::ParameterID id { d.id, i >= multiMode ? 7 : i >= rotationMode ? 6 : i >= sceneOn ? 5 : i >= fixedPan ? 4 : i >= neuralStereo ? 3 : i >= spatialMode ? 2 : 1 };
             if (i == monoSafe || i == oneShot || i == trigger || i == monoCheck
                 || i == autoMode || i == referenceMatch || i == fullAutoPan || i == panReverse
                 || i == neuralStereo || i == artifactGuard || i == liveMode || i == fixedPan
-                || (i >= sceneOn && i <= smartGuard))
+                || (i >= sceneOn && i <= smartGuard) || i == rotationRestart || i == multiSync || i == multiAuto)
                 layout.add(std::make_unique<juce::AudioParameterBool>(id, d.name, d.initial != 0));
-            else if (i == character || i == rateSync || i == shape || i == spatialMode || i == scenePath)
+            else if (i == character || i == rateSync || i == shape || i == spatialMode || i == scenePath
+                     || i == rotationMode || i == rotationDirection || i == multiMode || isCopyPath(int(i)))
             {
                 const auto options = i == character
                     ? juce::StringArray { "Natural", "Soft", "Diffuse" }
                     : i == rateSync ? juce::StringArray { "Free", "1/1", "1/2", "1/4", "1/8", "1/16" }
                     : i == spatialMode ? juce::StringArray { "Stereo", "3D Binaural", "4D Orbit", "8D Orbit", "Ambisonics" }
                     : i == scenePath ? juce::StringArray { "Fixed", "Orbit", "Figure eight", "Spiral", "Drift", "Draw" }
+                    : i == multiMode ? juce::StringArray { "Off", "Double Orbit", "Quad Orbit", "Cross Orbit", "Swarm",
+                                                          "Black Hole", "Voice Tornado", "Mirror Motion", "Chaos" }
+                    : isCopyPath(int(i)) ? juce::StringArray { "Mode", "Orbit", "Figure eight", "Spiral", "Draw" }
+                    : i == rotationMode ? juce::StringArray { "Original", "Shortest Path", "Full Rotation", "Multi Rotation",
+                                                              "Infinite Orbit", "Boomerang", "Vortex" }
+                    : i == rotationDirection ? juce::StringArray { "Counterclockwise", "Clockwise" }
                     : juce::StringArray { "Sine", "Triangle", "Square", "Random", "Draw" };
                 layout.add(std::make_unique<juce::AudioParameterChoice>(id, d.name, options, int(d.initial)));
             }
@@ -64,7 +71,7 @@ namespace parallax
             return false;
         const auto version = xml->getStringAttribute("version");
         if (version != "1" && version != "2" && version != "3" && version != "4"
-            && version != "5" && version != "6" && version != "7" && version != juce::String(schemaVersion))
+            && version != "5" && version != "6" && version != "7" && version != "8" && version != "9" && version != juce::String(schemaVersion))
             return false;
 
         // Validare l'intero stato prima di cambiare anche un solo parametro.
@@ -72,7 +79,7 @@ namespace parallax
         const int expected = version == "1" ? shape : version == "2" ? autoMode
                            : version == "3" ? fullAutoPan : version == "4" ? spatialMode
                            : version == "5" ? neuralStereo : version == "6" ? fixedPan
-                           : version == "7" ? sceneOn : count;
+                           : version == "7" ? sceneOn : version == "8" ? rotationMode : version == "9" ? multiMode : count;
         if (tree.getNumChildren() != expected)
             return false;
         for (int i = 0; i < count; ++i)

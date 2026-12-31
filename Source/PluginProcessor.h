@@ -2,6 +2,7 @@
 
 #include "DSP/ParameterSmoothing.h"
 #include "DSP/PseudoStereo.h"
+#include "DSP/VoiceCalibration.h"
 #include "MeterFeed.h"
 #include "Performance.h"
 #include "DSP/SpeakerBed.h"
@@ -43,6 +44,7 @@ public:
     parallax::State parameters { *this, nullptr, "ParallaxState", parallax::makeLayout() };
     parallax::Bank bank { parameters };
     parallax::Performance performance { bank };
+    parallax::VoiceCalibration calibration;
     float inputTilt() const noexcept
     {
         const auto ratio = bandRatio.load(std::memory_order_relaxed);

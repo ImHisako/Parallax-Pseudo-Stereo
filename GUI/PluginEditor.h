@@ -7,6 +7,7 @@
 
 class ParallaxProcessor;
 class ParallaxScenePanel;
+class ParallaxCalibrationPanel;
 
 class ParallaxEditor final : public juce::AudioProcessorEditor, private juce::Timer,
                              private parallax::ui::LanguagePreference::Listener
@@ -54,6 +55,8 @@ private:
     juce::TextButton livePanel, midiInput, osc, sync;
     juce::TextButton sceneButton;
     std::unique_ptr<ParallaxScenePanel> scenePanel;
+    juce::TextButton calibrate;
+    std::unique_ptr<ParallaxCalibrationPanel> calibration;
     std::array<juce::TextButton, 3> positions;
     juce::TextEditor oscPort;
     std::array<juce::TextButton, 4> sceneButtons, storeButtons;

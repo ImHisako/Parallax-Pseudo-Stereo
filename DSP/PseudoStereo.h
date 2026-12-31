@@ -165,11 +165,13 @@ namespace parallax
                     right[i] = y.right;
                 }
             };
+            stage.beginBlock(c.scene);
             if (ready && ! bypassed && bypass == 0 && c.fixedPan == 0 && c.monoCheck == 0
                 && c.scene.reactive == 1 && c.scene.objects == 1 && c.scene.guard == 1)
                 renderBlock(std::true_type {});
             else
                 renderBlock(std::false_type {});
+            stage.endBlock();
         }
 
     private:
@@ -200,11 +202,12 @@ namespace parallax
             const auto& sc = c.scene;
             const float mainWeight = full ? 1.0f : field ? 0.0f : std::max(sc.enabled, sc.reactive);
             const bool positioned = ! full && ! field && c.fixedPan >= 1;
-            const bool useStage = full || (! field && ! positioned && (mainWeight > 0 || sc.objects > 0));
+            const float stageWeight = std::max(mainWeight, field ? 0.0f : sc.multiWeight());
+            const bool useStage = full || (! field && ! positioned && (stageWeight > 0 || sc.objects > 0));
             const float space = field ? 1.0f : c.spatial;
-            const float fullPan = full ? 0 : (1 - space) * (1 - std::max(mainWeight, sc.objects)) * c.fullAutoPan;
+            const float fullPan = full ? 0 : (1 - space) * (1 - std::max(stageWeight, sc.objects)) * c.fullAutoPan;
             float side = 0;
-            const bool classic = ! positioned && space < 1 && mainWeight < 1;
+            const bool classic = ! positioned && space < 1 && stageWeight < 1;
             const float pan = oscillator.process(c, classic);
             if (classic)
             {
@@ -226,7 +229,7 @@ namespace parallax
                 clearClassic();
             }
             float colour = 0;
-            const bool spatialAudible = ! positioned && space > 0 && mainWeight < 1;
+            const bool spatialAudible = ! positioned && space > 0 && stageWeight < 1;
             const float attack = spatialAudible || useStage
                 ? analysis.spatialAttack(mid, ! classic, c.autoMode > 0 && c.liveMode < 1) : 0;
             if (spatialAudible)
@@ -244,8 +247,8 @@ namespace parallax
             if (useStage)
             {
                 const auto cues = stage.process<full>(mid, c, mainWeight, attack);
-                side = (1 - mainWeight) * side + cues.side;
-                colour = (1 - mainWeight) * colour + cues.mid * c.mix * std::min(c.width, 1.0f);
+                side = (1 - stageWeight) * side + cues.side;
+                colour = (1 - stageWeight) * colour + cues.mid * c.mix * std::min(c.width, 1.0f);
             }
             else stage.stop();
             const float width = assistant.process(mid, original, side * c.width, c, analysis.spectrum().source);
@@ -319,7 +322,7 @@ namespace parallax
         Stereo stereoScene() const noexcept { return scene; }
         float referenceRatio() const noexcept { return assistant.referenceRatio(); }
         float spatialTurns() const noexcept { return spatial.turns(); }
-        const Direction& sceneDirection(size_t i) const noexcept { return stage.direction(i); }
+        Direction sceneDirection(size_t i) const noexcept { return stage.direction(i); }
         float sceneDistance(size_t i) const noexcept { return stage.distance(i); }
 
     private:
