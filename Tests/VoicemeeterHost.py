@@ -12,15 +12,23 @@ import sys
 from Vst2Host import Callback, Channels, Effect, Float, Ptr, host, test_editor
 
 
-def read_profile(folder, bus):
-    lines = (folder / "Voicemeeter" / f"Parallax-{bus}.txt").read_text(encoding="utf-8").splitlines()
+def read_profile(folder, bus, xt=False):
+    profile_dir = folder / "Voicemeeter"
+    if xt:
+        profile_dir /= "XT"
+    lines = (profile_dir / f"Parallax-{bus}.txt").read_text(encoding="utf-8").splitlines()
     assert len(lines) == 7
     assert lines[:4] == [f"Device: Voicemeeter Out {bus}", "Stage: capture",
                          "If: inputChannelCount >= 2 and outputChannelCount >= 2", "Channel: L R"]
     assert lines[5:] == ["Channel: all", "EndIf:"]
-    prefix = "VSTPlugin: Library Parallax.dll ChunkData "
+    prefix = (r'VSTPlugin: Library "C:\Program Files\EqualizerAPO\VSTPlugins\Parallax.dll" ChunkData "'
+              if xt else "VSTPlugin: Library Parallax.dll ChunkData ")
     assert lines[4].startswith(prefix)
-    state = base64.b64decode(lines[4][len(prefix):], validate=True)
+    payload = lines[4][len(prefix):]
+    if xt:
+        assert payload.endswith('"')
+        payload = payload[:-1]
+    state = base64.b64decode(payload, validate=True)
     assert 8 < len(state) <= 65536
     # Device accetta solo nomi contenenti tutte le parole del criterio.
     words = lines[0].partition(":")[2].lower().split()
@@ -112,8 +120,11 @@ if __name__ == "__main__":
     dll.VSTPluginMain.argtypes = [Callback]
     dll.VSTPluginMain.restype = c.POINTER(Effect)
     b1, b2 = (read_profile(root, name) for name in ("B1", "B2"))
+    xt = tuple(read_profile(root, name, xt=True) for name in ("B1", "B2"))
+    assert xt == (b1, b2), "ChunkData diverso nei profili XT"
+    processing(dll, xt, 48000, False)
     processing(dll, (b1, b2), 48000, False)
     edited = configure(dll, b2)
     for rate in (44100, 48000, 96000):
         processing(dll, (b1, edited), rate, True)
-    print("VOICEMEETER_OK profiles=B1,B2 editor=closed state=restored isolation=ok")
+    print("VOICEMEETER_OK profiles=B1,B2,XT-B1,XT-B2 editor=closed state=restored isolation=ok")

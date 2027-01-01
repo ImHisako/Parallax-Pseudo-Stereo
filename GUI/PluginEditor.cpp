@@ -420,8 +420,8 @@ void ParallaxEditor::languageChanged(u::Language selected)
     oscPort.setTitle(tr("Porta UDP per OSC locale", "UDP port for local OSC"));
     updateConnections();
     voicemeeter.setTitle(tr("Voicemeeter Banana B1 e B2", "Voicemeeter Banana B1 and B2"));
-    voicemeeter.setTooltip(tr("Copia il filtro Equalizer APO con le impostazioni attuali e incollalo nel bus.",
-                             "Copy the Equalizer APO filter with the current settings and paste it into the bus."));
+    voicemeeter.setTooltip(tr("Copia il filtro per Equalizer APO o EqualizerAPO-XT con le impostazioni attuali.",
+                             "Copy the current filter for Equalizer APO or EqualizerAPO-XT."));
     status.setTitle(tr("Stato", "Status"));
     status.setText(selected == u::Language::english ? statusEn : statusIt, juce::dontSendNotification);
     syncStatus.setTitle(tr("Stato sincronizzazione", "Sync status"));
@@ -550,6 +550,10 @@ void ParallaxEditor::showVoicemeeterMenu()
     menu.addSectionHeader(tr("Equalizer APO / Impostazioni attuali", "Equalizer APO / Current settings"));
     menu.addItem(2, tr("Copia filtro per Out B1", "Copy filter for Out B1"));
     menu.addItem(3, tr("Copia filtro per Out B2", "Copy filter for Out B2"));
+    menu.addSeparator();
+    menu.addSectionHeader(tr("EqualizerAPO-XT / Percorso completo", "EqualizerAPO-XT / Full path"));
+    menu.addItem(4, tr("Copia filtro XT per Out B1", "Copy XT filter for Out B1"));
+    menu.addItem(5, tr("Copia filtro XT per Out B2", "Copy XT filter for Out B2"));
     const juce::Component::SafePointer<ParallaxEditor> safe(this);
     menu.showMenuAsync(juce::PopupMenu::Options().withTargetComponent(voicemeeter),
         [safe](int id)
@@ -563,10 +567,23 @@ void ParallaxEditor::showVoicemeeterMenu()
                 safe->showStatus("Pan automatico / 0,25 Hz / -6,1 dB", "Full Auto Pan / 0.25 Hz / -6.1 dB");
                 return;
             }
-            const auto bus = id == 2 ? vm::Bus::b1 : vm::Bus::b2;
-            juce::SystemClipboard::copyTextToClipboard(vm::filter(bus, safe->plugin));
-            safe->showStatus(id == 2 ? "Filtro B1 copiato" : "Filtro B2 copiato",
-                             id == 2 ? "B1 filter copied" : "B2 filter copied");
+            const auto bus = id == 2 || id == 4 ? vm::Bus::b1 : vm::Bus::b2;
+            juce::String library;
+            if (id == 4 || id == 5)
+            {
+                // In un VST2 currentExecutableFile identifica il modulo, non l'host.
+                const auto dll = juce::File::getSpecialLocation(juce::File::currentExecutableFile);
+                if (! dll.hasFileExtension("dll") || ! dll.existsAsFile())
+                {
+                    safe->showStatus("Percorso DLL non disponibile", "DLL path unavailable");
+                    return;
+                }
+                library = dll.getFullPathName();
+            }
+            juce::SystemClipboard::copyTextToClipboard(vm::filter(bus, safe->plugin, library));
+            const juce::String label = (library.isEmpty() ? juce::String() : juce::String("XT "))
+                                     + (bus == vm::Bus::b1 ? "B1" : "B2");
+            safe->showStatus("Filtro " + label + " copiato", label + " filter copied");
         });
 }
 

@@ -26,12 +26,12 @@ Nell’archivio Voicemeeter la DLL e la cartella `Voicemeeter` sono nella radice
 
 1. In Banana seleziona il microfono in **Stereo Input 1**. Attiva **Mono** e **B1** sulla sua striscia, disattiva B1 su tutte le altre e lascia **Mono** spento sul master B1. Per lasciare a Windows l’audio del PC puoi usare Banana recente con **Hardware Out → A1** vuoto.
 2. Nel Device Selector di Equalizer APO attiva **Voicemeeter Out B1** sotto **Capture devices**. Verifica che il dispositivo di registrazione abbia due canali a 48 kHz. Riavvia se richiesto.
-3. Copia `Parallax.dll` in `C:\Program Files\EqualizerAPO\VSTPlugins` e `Voicemeeter\Parallax-B1.txt` in `C:\Program Files\EqualizerAPO\config`.
+3. Copia `Parallax.dll` in `C:\Program Files\EqualizerAPO\VSTPlugins`. Per Equalizer APO copia `Voicemeeter\Parallax-B1.txt` in `C:\Program Files\EqualizerAPO\config`. Per **EqualizerAPO-XT** copia invece `Voicemeeter\XT\Parallax-B1.txt` in `%LOCALAPPDATA%\EqualizerAPO-XT\config`. Se hai personalizzato il profilo, conserva una copia e modifica solo il percorso della DLL dopo `Library`.
 4. Inserisci `Include: Parallax-B1.txt` all’inizio di `config.txt`, prima di ogni filtro `Device:`. Salva. Il profilo carica la DLL e attiva Full Auto Pan.
 5. In Discord scegli **Voicemeeter Out B1** come ingresso e le cuffie come uscita. Disattiva **Bypass System Audio Input Processing** nelle impostazioni vocali avanzate e rientra in chiamata. Il client deve trasmettere la voce in stereo.
 6. Lascia Banana attivo. Chiudi gli editor e parla per otto secondi. Chi ascolta in cuffia dovrebbe sentire la voce andare da destra a sinistra e tornare a destra ogni quattro secondi. Per fermare il movimento, disattiva Full Auto Pan nel filtro e salva.
 
-Per B2 usa il profilo e il dispositivo corrispondenti. Consulta la [guida dettagliata](https://github.com/ImHisako/Parallax-Pseudo-Stereo/blob/v1.4.0/docs/voicemeeter.md) per esportare le regolazioni dalla DLL.
+Per B2 usa il profilo e il dispositivo corrispondenti. La guida `Voicemeeter\README.md` descrive come esportare le regolazioni dalla DLL per ciascuna versione di Equalizer APO.
 
 ## Altri percorsi nell’archivio completo
 

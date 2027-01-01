@@ -169,7 +169,10 @@ Use the [Voicemeeter package](https://github.com/ImHisako/Parallax-Pseudo-Stereo
 | File in the Voicemeeter package | Default destination |
 | --- | --- |
 | `Parallax.dll` | `C:\Program Files\EqualizerAPO\VSTPlugins\` |
-| `Voicemeeter\Parallax-B1.txt` | `C:\Program Files\EqualizerAPO\config\` |
+| `Voicemeeter\Parallax-B1.txt` for Equalizer APO | `C:\Program Files\EqualizerAPO\config\` |
+| `Voicemeeter\XT\Parallax-B1.txt` for [EqualizerAPO-XT](https://github.com/115dkk/EqualizerAPO-XT) | `%LOCALAPPDATA%\EqualizerAPO-XT\config\` |
+
+**For XT**, use the same DLL and copy only the profile from the `XT` subfolder. Keep the filename and the same `Include` line. If your DLL is elsewhere, open the loaded plugin and choose **Voicemeeter → Copy XT filter for Out B1** or **B2**. Replace the old block in the profile to keep your current settings. Build from these sources to get the XT profiles and menu items. With the published v1.4.0 ZIP, edit only the DLL path after `Library` and keep `ChunkData` intact. [Copy instructions](docs/voicemeeter.md#equalizerapo-xt)
 
 <details>
 <summary>Set up B2, use VB-CABLE or troubleshoot a call</summary>

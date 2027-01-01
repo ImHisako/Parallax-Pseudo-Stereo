@@ -28,6 +28,22 @@ Con i [nomi delle versioni recenti](https://voicemeeter.com/quick-tips-voicemeet
 
 **Configurazione manuale** · Puoi usare la sola DLL senza importare profili. Nell'editor aggiungi un filtro Device per l'esatto ingresso di registrazione B1 o B2, limita lo stadio a capture e seleziona i canali L e R. Aggiungi un filtro VST con `Parallax.dll`. Nel plugin apri **Voicemeeter → Imposta Full Auto Pan per voce**. Applica le modifiche e salva.
 
+### EqualizerAPO-XT
+
+Per [EqualizerAPO-XT](https://github.com/115dkk/EqualizerAPO-XT) cambia il file da copiare al passo 4. XT cerca un nome relativo nella propria cartella `VSTPlugins`. I profili XT indicano il percorso completo della DLL, così puoi condividere la stessa installazione del plugin fra i due editor.
+
+| Sorgente nel pacchetto Voicemeeter | Destinazione per XT |
+| --- | --- |
+| `Parallax.dll` | `C:\Program Files\EqualizerAPO\VSTPlugins\Parallax.dll` |
+| `Voicemeeter\XT\Parallax-B1.txt` | `%LOCALAPPDATA%\EqualizerAPO-XT\config\Parallax-B1.txt` |
+| `Voicemeeter\XT\Parallax-B2.txt` | `%LOCALAPPDATA%\EqualizerAPO-XT\config\Parallax-B2.txt` |
+
+Nell'archivio completo parti dalla cartella `VST2`. Copia solo il profilo del bus desiderato nella cartella indicata da **Settings → Open configuration folder** di XT. Usa `Include: Parallax-B1.txt` oppure `Include: Parallax-B2.txt` nel `config.txt` di XT. Se la riga esiste già, riutilizzala. Puoi creare la cartella della DLL anche se usi solo XT.
+
+**Se hai già un profilo personalizzato**, chiudi la scheda nell'editor e salva una copia del file. In un editor di testo sostituisci solo il nome dopo `Library` con il percorso assoluto tra virgolette, ad esempio `"C:\Program Files\EqualizerAPO\VSTPlugins\Parallax.dll"`. Lascia intatto `ChunkData`. Se il plugin risulta mancante, sceglierlo nuovamente dal selettore può azzerarne lo stato.
+
+**Per esportare le regolazioni attuali**, apri la DLL nella posizione definitiva e scegli **Voicemeeter → Copia filtro XT per Out B1** o **Copia filtro XT per Out B2**. Il testo negli appunti contiene il percorso reale della DLL e lo stato corrente. Incollalo al posto del blocco precedente nel profilo. La DLL deve essere leggibile dal servizio audio. Il comando lascia invariati i file su disco.
+
 ## 3. Regola il movimento e prova Discord
 
 I profili iniziano a destra, raggiungono sinistra dopo due secondi e tornano a destra dopo quattro. Full Auto Pan è attivo, Rate libero è a 0,25 Hz, Pan Depth e Mix sono al 100%, Output Gain è a −6,1 dB e Mono Check è spento. Per invertire il verso usa **Reverse**.

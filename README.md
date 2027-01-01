@@ -167,7 +167,10 @@ Per questo percorso basta il [pacchetto Voicemeeter](https://github.com/ImHisako
 | File del pacchetto Voicemeeter | Destinazione standard |
 | --- | --- |
 | `Parallax.dll` | `C:\Program Files\EqualizerAPO\VSTPlugins\` |
-| `Voicemeeter\Parallax-B1.txt` | `C:\Program Files\EqualizerAPO\config\` |
+| `Voicemeeter\Parallax-B1.txt` per Equalizer APO | `C:\Program Files\EqualizerAPO\config\` |
+| `Voicemeeter\XT\Parallax-B1.txt` per [EqualizerAPO-XT](https://github.com/115dkk/EqualizerAPO-XT) | `%LOCALAPPDATA%\EqualizerAPO-XT\config\` |
+
+**Con XT** usa la stessa DLL e copia solo il profilo della sottocartella `XT`. Mantieni il nome del file e la riga `Include`. Se la DLL è altrove, usa **Voicemeeter → Copia filtro XT per Out B1** o **B2** dalla DLL caricata. Sostituisci il blocco nel profilo per conservare le regolazioni correnti. I profili XT e i nuovi comandi sono disponibili compilando questi sorgenti. Per lo ZIP v1.4.0 già pubblicato segui la [procedura manuale](docs/voicemeeter.md#equalizerapo-xt).
 
 <details>
 <summary>Configurare B2, usare VB-CABLE o risolvere un problema di ascolto</summary>

@@ -1,5 +1,6 @@
 #include "GUI/PluginEditor.h"
 #include "Source/PluginProcessor.h"
+#include "Source/VST2/Voicemeeter.h"
 #include <chrono>
 #include <iostream>
 #include <stdexcept>
@@ -114,6 +115,33 @@ namespace
             }
         }
         require(! std::isfinite(instance.inputRatio()), "Riferimento accettato su doppio mono");
+    }
+
+    void voicemeeterExport()
+    {
+        namespace vm = parallax::voicemeeter;
+        ParallaxProcessor instance;
+        auto patch = vm::voice(instance.bank);
+        patch[p::width] = 137;
+        patch[p::outputGain] = -9;
+        instance.bank.apply(patch, false);
+        juce::MemoryBlock state;
+        instance.getStateInformation(state);
+        const auto data = juce::Base64::toBase64(state.getData(), state.getSize());
+        const auto dll = juce::String("D:\\Audio Plug-ins\\Citt") + juce::String::charToString(0xe0)
+                       + "\\Parallax custom.dll";
+        for (auto bus : { vm::Bus::b1, vm::Bus::b2 })
+        {
+            const auto classic = vm::filter(bus, instance);
+            const auto xt = vm::filter(bus, instance, dll);
+            const auto line = "VSTPlugin: Library Parallax.dll ChunkData " + data;
+            require(classic.contains(line), "Formato APO classico modificato");
+            require(xt == classic.replace(line, "VSTPlugin: Library \"" + dll + "\" ChunkData \"" + data + "\""),
+                    "Percorso o stato errato nel filtro XT");
+        }
+        juce::MemoryBlock after;
+        instance.getStateInformation(after);
+        require(after == state, "Esportazione Voicemeeter modifica la sessione");
     }
 
     void hostRestoreOrder()
@@ -812,6 +840,7 @@ int main(int argc, char** argv)
         contrast();
         fifo();
         assist();
+        voicemeeterExport();
         hostRestoreOrder();
         bankAndAudio();
         quickPresets();

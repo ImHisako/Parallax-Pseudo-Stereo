@@ -47,6 +47,7 @@ def main():
     vst2 = {path: STAGE / "VST2" / path for path in (
         "Parallax.dll", "LICENSE-Xaymar.txt", "Voicemeeter/README.md",
         "Voicemeeter/Parallax-B1.txt", "Voicemeeter/Parallax-B2.txt",
+        "Voicemeeter/XT/Parallax-B1.txt", "Voicemeeter/XT/Parallax-B2.txt",
     )}
     full = {**common, **{f"VST2/{k}": v for k, v in vst2.items()}}
     for path in ("Standalone/Parallax.exe", "Mic/ParallaxMic.exe",
